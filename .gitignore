@@ -8,3 +8,8 @@
 *.pem
 worker.js
 _worker.js
+
+*.dpapi
+proxy-owner.json
+*.tmp
+
