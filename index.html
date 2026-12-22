@@ -36,6 +36,17 @@ nav{flex-shrink:0}main{padding-bottom:102px}#cards{grid-template-columns:repeat(
 #cancel{background:#fee9e2;color:#a13925;white-space:nowrap}footer{z-index:4}#msg{flex:1}.loading{color:#ad6419}#stored{font-size:12px;color:#007e73}.empty{grid-column:1/-1;text-align:center;padding:28px}
 #history{margin-top:12px;font-size:13px}#exit{margin-top:auto;color:#64798a}
 #source{font-family:inherit;line-height:1.55}#source.mask{-webkit-text-security:disc}#source::placeholder{-webkit-text-security:none}#modeHelp{max-width:95%}
+[hidden]{display:none!important}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600}summary:focus-visible{outline:3px solid #62d2c6;outline-offset:3px}
+#history{max-height:200px;overflow:auto;background:#f4f7fb;border-radius:10px;padding:9px 12px}
+.profileRow{margin-top:10px}.profileRow select{flex:1;width:0;text-overflow:ellipsis}
+#profilesTitle{display:flex;align-items:baseline;gap:10px}#count{margin:10px 0 0;font-size:14px;font-weight:600}
+#removeProfile:hover{background:#fff0ed}#source{margin-bottom:8px}#reason:not(:empty){margin-bottom:10px}
+#stored,#importHint{font-size:12px;line-height:1.6}#importHint{color:#526d7c}.stack{grid-template-columns:minmax(0,1fr)}
+#addProfile{flex-shrink:0}#newKeep{padding:0;font-size:13px}#newKeep small{margin:3px 0 0}#currentSource{max-width:225px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:2px 0 0}
+button:disabled,select:disabled{cursor:not-allowed}#save:disabled{cursor:not-allowed}#profiles:disabled{opacity:.75}
+
+.bar>.line{flex-wrap:wrap}.bar>.line .flex{gap:4px}#parallel{font-size:12px;padding:9px 6px}.bar #report{margin:5px 0 10px}.node .fast{overflow-wrap:anywhere;max-width:100%}
 </style>
 <nav><img src="/cat.png" width="50" height="50" alt="小付 VPN" style="margin-bottom:6px"><div id="rail" style="display:grid;gap:10px"></div><button id="exit" onclick="shutdown()">退出</button></nav><main>
 <header><div id="title"></div><span id="status"></span></header>
@@ -44,75 +55,130 @@ nav{flex-shrink:0}main{padding-bottom:102px}#cards{grid-template-columns:repeat(
 <div class="hero"><b id="hero"></b><small id="tip"></small></div>
 <svg class="graph" viewBox="0 0 600 120" preserveAspectRatio="none"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#248ece" stop-opacity=".38"/><stop offset="1" stop-color="#248ece" stop-opacity=".04"/></linearGradient></defs><path id="area" fill="url(#fill)"/><path id="wave" fill="none" stroke="#72edd3" stroke-width="2.2"/></svg></div>
 <div class="grid"><div class="box line"><div>日常上网<small>系统代理 · 浏览器等应用</small></div><button aria-label="系统代理" id="system" class="switch" onclick="toggleKind('system')"></button></div>
-<div class="box line"><div>虚拟网卡<small>TUN · 需管理员权限</small></div><button aria-label="虚拟网卡" id="tun" class="switch" onclick="toggleKind('tun')"></button></div>
+<div class="box line"><div>虚拟网卡<small>TUN · 开启时申请权限</small></div><button aria-label="虚拟网卡" id="tun" class="switch" onclick="toggleKind('tun')"></button></div>
 <div class="box">哪些流量走代理<div id="modes"></div><small id="rule"></small></div>
 <div class="stack"><div class="box">当前线路 <button style="padding:0" class="link" onclick="page(1)">换线路 ›</button><small id="now"></small></div>
-<div class="box line"><div class="ring" id="ring"></div><div>本次流量<small id="traffic"></small></div></div></div></div></section>
+<div class="box line"><div class="ring" id="ring"></div><div>本次流量<small id="traffic"></small></div></div></div></div>
+<details class="box"><summary>连接诊断与运行记录</summary>
+<small>小付 VPN · v1.0.0</small>
+<small id="diag"></small><small id="proxyInfo"></small><small id="trayTip"></small>
+<div id="history" aria-label="运行记录"></div></details></section>
 <section hidden>
-<div class="bar"><div class="line"><b id="lineCount">可用线路</b><div class="flex">
-<button class="link" onclick="act('test')">测延迟</button><button class="link" onclick="act('speedAll')">测下载</button><button class="blue" id="speedBtn" onclick="act('testAll')">全都测</button>
+<div class="bar"><div class="line"><div style="min-width:0"><b id="lineCount">可用线路</b><small id="currentSource"></small></div><div class="flex">
+<select id="parallel" aria-label="下载并发数" title="同时测下载的线路数，越多越快，但会共享带宽"><option value="1">下载逐条</option><option selected value="6">下载 6 条并发</option><option value="12">下载 12 条并发</option><option value="all">下载全部并发</option></select><button class="link" onclick="act('test')">测延迟</button><button class="link" onclick="act('speedAll',{width:el('parallel').value})">测下载</button><button class="blue" id="speedBtn" onclick="act('testAll',{width:el('parallel').value})">全都测</button>
 </div></div>
 <p id="report"></p>
-<div class="flex"><input type="search" id="search" placeholder="搜索线路名或 IP" aria-label="搜索线路"><button id="onlyFav" onclick="onlyFav=!onlyFav;drawCards()">☆ 收藏</button>
+<div class="flex"><input type="search" id="search" placeholder="搜索线路名称" aria-label="搜索线路"><button id="onlyFav" onclick="onlyFav=!onlyFav;drawCards()">☆ 收藏</button>
 <select aria-label="排序方式" id="order"><option value="default">默认顺序</option><option value="delay">延迟从低到高</option><option value="speed">下载从快到慢</option></select></div></div>
 <div id="cards"></div><p id="hint"></p>
 </section>
 <section hidden><div class="stack">
-<div class="box"><div class="line"><b id="provider">我的订阅</b><button class="subtle" onclick="refresh()">更新订阅</button></div><span class="number" id="count"></span><small id="plan"></small><small id="lastUpdate"></small>
-<div class="line"><label><input type="checkbox" id="save" onchange="setKeep()">在这台电脑上记住订阅</label><span id="stored"></span></div>
-<div id="autoSettings" class="line" hidden><span>断开时自动更新</span><select id="hours" onchange="setKeep()"><option value="0">手动更新</option><option value="6">每 6 小时</option><option value="12">每 12 小时</option><option value="24">每天</option></select></div>
-<small>勾选后，Windows 会为当前账户加密保存订阅、线路和偏好。取消勾选会移除本地副本。</small></div>
-<div class="box"><div class="line"><b>导入订阅</b><button class="link" onclick="el('file').click()">选择文件</button></div><input hidden type="file" id="file" accept=".txt,.yaml,.yml,.json,.conf">
-<small>支持 CFPilot 自适应或 Clash 链接、原 edgetunnel 订阅、VLESS / Trojan 和 Clash 文件。</small>
-<textarea class="mask" id="source" rows="3" spellcheck="false" autocomplete="off" placeholder="在这里粘贴订阅链接或节点内容"></textarea>
-<div id="reason" role="alert" class="bad"></div><div class="line"><button class="link" onclick="clearProfile()">清空订阅</button><button class="blue" onclick="importNow()">导入并选线路</button></div>
+<div class="box"><div class="line"><div id="profilesTitle"><b>我的订阅</b><span class="fine" id="totalProfiles"></span></div>
+<button class="subtle" id="updateProfile" hidden onclick="refresh()">更新订阅</button></div>
+<div class="line profileRow" id="profileRow" hidden><select id="profiles" aria-label="切换订阅" onchange="switchProfile(this.value)"></select>
+<button class="bad" id="removeProfile" onclick="clearProfile()">删除当前订阅</button></div>
+<div id="count"></div><small id="plan"></small><small id="lastUpdate"></small>
+<small id="disconnectHint" hidden>请先断开连接，再切换、删除、更新或添加订阅。</small>
+<div class="line" id="savedRow" hidden><label><input type="checkbox" id="save" onchange="setKeep()">记住当前订阅</label><span id="stored"></span></div>
+<div id="autoSettings" class="line" hidden><span>断开时自动更新当前订阅</span><select id="hours" onchange="setKeep()"><option value="0">手动更新</option><option value="6">每 6 小时</option><option value="12">每 12 小时</option><option value="24">每天</option></select></div>
+<small id="saveNote" hidden>取消勾选只移除这份订阅的加密副本，本次仍可使用。</small></div>
+<div class="box"><div class="line"><b>添加订阅或节点</b><button class="link" id="chooseFile" onclick="el('file').click()">选择文件</button></div><input hidden type="file" id="file" accept=".txt,.yaml,.yml,.json,.conf">
+<small>支持任意服务商的 HTTPS 订阅、Clash YAML/JSON、Base64，以及 VLESS（含 Reality）、Trojan、VMess 和 SS 节点。</small>
+<textarea class="mask" id="source" rows="3" spellcheck="false" autocomplete="off" aria-label="订阅链接或节点内容" placeholder="在这里粘贴订阅链接或节点内容"></textarea>
+<div id="reason" role="alert" class="bad"></div><div class="line"><label id="newKeep"><input type="checkbox" id="saveNew">记住新订阅<small id="importHint">勾选后由 Windows 加密保存。重复链接会更新原订阅。</small></label><button class="blue" id="addProfile" onclick="importNow()">导入并选线路</button></div>
 </div></div></section>
-<section hidden><div class="stack">
-<div class="box"><div class="line"><b>连接状态</b><button class="link" onclick="page(1)">查看线路 ›</button></div><small id="diag"></small><small id="proxyInfo"></small></div>
-<div class="grid"><button class="box" onclick="act('test')">测延迟 · 全部线路</button><button class="box" onclick="act('speedAll')">测下载 · 全部线路</button><button class="box" onclick="act('testAll')">全都测 · 全部线路</button><button class="box" onclick="refresh()">更新订阅</button></div>
-<div class="box"><b>运行记录</b><div id="history"></div></div>
-<small id="trayTip"></small></div></section>
 </main><footer><div id="msg" role="status"></div><button id="cancel" hidden onclick="cancelJob()">取消</button><button id="go" class="blue" onclick="connect()"></button></footer>
 <script>
 const el=id=>document.getElementById(id),key=location.hash.slice(1)||sessionStorage.xf;sessionStorage.xf=key;history.replaceState(null,'','/')
 let onlyFav=false,inFlight=false,seq=0,latest=0,drawn="",data={},tab=0,prev,working=false,notice='',series=Array(61).fill(0)
-let titles=['首页','线路','订阅','工具']
-let icons=['M3 13a9 9 0 1 1 18 0v5H3z M12 14l5-6 M6 14h1','M4 4h16v6H4z M4 14h16v6H4z M7 7h1 M7 17h1','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0','M14 5l5 5 3-3-5-5z M16 8L4 20 M3 3l6 6 M14 14l6 6']
-titles.forEach((t,i)=>{let b=document.createElement('button');b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+t;b.onclick=()=>page(i);el('rail').append(b)})
-function page(i){tab=i;el('title').textContent=titles[i];document.querySelectorAll('section').forEach((s,j)=>{s.hidden=i!==j;el('rail').children[j].className=i===j?'chosen':''});document.querySelector('main').scrollTop=0}
+const titles=['首页','线路','订阅']
+const icons=['M3 13a9 9 0 1 1 18 0v5H3z M12 14l5-6 M6 14h1','M4 4h16v6H4z M4 14h16v6H4z M7 7h1 M7 17h1','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0']
+titles.forEach((t,i)=>{
+ const b=document.createElement('button'),ns='http://www.w3.org/2000/svg'
+ const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path')
+ svg.setAttribute('viewBox','0 0 24 24');path.setAttribute('d',icons[i]);svg.append(path)
+ b.textContent=t;b.prepend(svg);b.onclick=()=>page(i);el('rail').append(b)
+})
+function page(i){
+ tab=i;el('title').textContent=titles[i]
+ document.querySelectorAll('section').forEach((s,j)=>{s.hidden=i!==j;el('rail').children[j].className=i===j?'chosen':''})
+ el('go').hidden=tab===2&&!data.names?.length
+ document.querySelector('main').scrollTop=0
+}
 page(0)
 let desc={rule:'局域网 IPv4 和 .cn 直连，其余走节点',global:'全部代理请求走所选节点',direct:'全部直连，不经过节点'}
-for(let [i,m] of ['rule','global','direct'].entries()){let l=document.createElement('label');l.innerHTML='<input type=radio name=mode id="'+m+'">'+['按规则分流','全部走代理','全部直连'][i];l.firstChild.onchange=()=>act('set',{mode:m});el('modes').append(l)}
+for(let [i,m] of ['rule','global','direct'].entries()){
+ const l=document.createElement('label'),radio=document.createElement('input')
+ radio.type='radio';radio.name='mode';radio.id=m;radio.onchange=()=>act('set',{mode:m})
+ l.textContent=['按规则分流','全部走代理','全部直连'][i];l.prepend(radio);el('modes').append(l)
+}
 function fmt(v){let i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+['B','KB','MB','GB','TB'][i]}
-function write(id,s){el(id).textContent=s}
+function write(id,s){const node=el(id);if(node.textContent!==s)node.textContent=s}
 function chosen(d){return d.selected===-1?'自动选择':d.selected===-2?'故障转移':d.names[d.selected]||'尚未导入'}
+let listKey=''
+function importStats(d){return d.names.length+' 条线路'+(d.skipped?' · '+d.skipped+' 条格式不支持或参数不全':'')+(d.truncated?' · 超出上限 '+d.truncated+' 条':'')}
+function drawProfiles(d){
+ const profiles=d.profiles||[],has=profiles.length>0,locked=working||d.busy,online=!!d.since
+ const select=el('profiles'),save=el('save'),hours=el('hours')
+ const signature=JSON.stringify(profiles)
+ if(signature!==listKey){
+  listKey=signature
+  select.replaceChildren(...profiles.map((p,i)=>{
+   const opt=document.createElement('option')
+   opt.value=p.id
+   opt.textContent=(i+1)+'. '+(p.name||'未命名订阅')+' · '+p.count+' 条 · '+(p.remember?'已保存':'临时')
+   return opt
+  }))
+ }
+ if(!locked||!data.names){
+  if(has&&select.value!==d.profileId)select.value=d.profileId
+  if(has||data.profileId)save.checked=!!d.remember
+  if(hours.value!==String(d.refreshHours||0))hours.value=d.refreshHours||0
+ }
+ el('profileRow').hidden=el('savedRow').hidden=el('saveNote').hidden=!has
+ el('updateProfile').hidden=!has||!d.refresh
+ el('disconnectHint').hidden=!online
+ for(const id of ['profiles','removeProfile','updateProfile','chooseFile','addProfile'])el(id).disabled=locked||online
+ el('source').readOnly=locked
+ save.disabled=hours.disabled=locked
+ el('saveNew').disabled=locked||online
+ write('totalProfiles','共 '+profiles.length+' 份')
+ write('count',has?importStats(d):'还没有订阅，可在下方添加。')
+ const f=d.usage||{}
+ write('plan',has?(f.total!=null&&f.upload!=null&&f.download!=null?'剩余 '+fmt(Math.max(0,f.total-f.upload-f.download))+' / '+fmt(f.total):'订阅未提供流量额度')+(f.expire?' · 到期 '+new Date(f.expire*1000).toLocaleDateString():''):'')
+ write('lastUpdate',has&&d.updated?'上次更新 '+new Date(d.updated).toLocaleString()+' · '+(d.rules?d.rules+' 条分流规则':'本地默认规则'):'')
+ write('currentSource',has?d.provider:'')
+ el('currentSource').hidden=!has
+ el('autoSettings').hidden=!(has&&d.remember&&d.refresh)
+ write('stored',has?(d.remember?'已加密保存':'仅本次使用'):'')
+}
 function render(d){
+ if(!Array.isArray(d.profiles)){
+  write('msg','程序已更新。请从托盘退出小付 VPN，再重新打开。')
+  for(const node of document.querySelectorAll('main button,main input,main select,main textarea,#go'))node.disabled=true
+  return
+ }
  let now=Date.now(),live=!!d.since,dt=prev&&live&&prev.since===d.since?(now-prev.t)/1000:0
  if(!dt)series.fill(0)
  let u=dt?Math.max(0,(d.up-prev.up)/dt):0,v=dt?Math.max(0,(d.down-prev.down)/dt):0
  if(!dt||dt>.65){prev={...d,t:now};series.shift();series.push(u+v);let peak=Math.max(1024,...series),p=series.map((n,i)=>(i?'L':'M')+i*10+' '+(116-110*n/peak)).join(' ');el('wave').setAttribute('d',p);el('area').setAttribute('d',p+' L600 120 H0Z');write('speed','↑ '+fmt(u)+'/s　 ↓ '+fmt(v)+'/s')}
- el('status').className=live?'live':'';desc.rule=d.rules?'按订阅规则自动分流':'局域网 IPv4 和 .cn 直连，其余走节点';write('hero',d.phase||(live?(d.mode==='direct'?'直连运行中':chosen(d)):d.names.length?'准备连接':'添加你的第一条线路'));write('tip',live?(d.kind==='local'?'仅开放本地端口，系统网络未改变':desc[d.mode]):d.names.length?'已选 · '+chosen(d):'在订阅页粘贴 CFPilot 订阅即可开始');write('status',live&&d.unreachable?'内核无响应':live?'● 运行中 · '+({tun:'TUN',system:'系统代理',local:'本地端口'})[d.kind]:d.phase||'○ 未连接')
+ el('status').className=live?'live':'';desc.rule=d.rules?'按订阅规则自动分流':'局域网 IPv4 和 .cn 直连，其余走节点';write('hero',d.phase||(live?(d.mode==='direct'?'直连运行中':chosen(d)):d.names.length?'准备连接':'添加你的第一条线路'));write('tip',live?(d.kind==='local'?'仅开放本地端口，系统网络未改变':desc[d.mode]):d.names.length?'已选 · '+chosen(d):'在订阅页添加任意服务商的 HTTPS 订阅或节点');write('status',live&&d.unreachable?'内核无响应':live?'● 运行中 · '+({tun:'TUN',system:'系统代理',local:'本地端口'})[d.kind]:d.phase||'○ 未连接')
  for(let k of ['system','tun'])el(k).className='switch'+(d.kind===k?' on':'')
  el(d.mode).checked=true;write('rule',d.mode==='rule'&&d.rules?'按订阅的 '+d.rules+' 条规则自动分流':desc[d.mode])
  write('now',(d.mode==='direct'?'直连':chosen(d))+(live?' · 127.0.0.1:'+d.port:'')+(live&&d.selected<0&&d.current&&d.mode!=='direct'?' · '+d.current:''))
  write('traffic','↑ '+fmt(d.up)+'　↓ '+fmt(d.down));el('ring').style.background='conic-gradient(#157cbd '+100*d.down/(d.up+d.down||1)+'%,#8bcedb 0)'
- write('count',d.names.length+' 个节点');let f=d.usage
- write('plan',(f.total!=null&&f.upload!=null&&f.download!=null?'剩余 '+fmt(Math.max(0,f.total-f.upload-f.download))+' / '+fmt(f.total):'订阅未提供流量额度')+(f.expire?' · 到期 '+new Date(f.expire*1000).toLocaleDateString():''))
- write('report',d.busy?d.phase:d.report||'测速请先断开连接。测下载每条最多 2 MiB，可随时取消。')
+ drawProfiles(d)
+ for(const item of document.querySelectorAll('.bar .line button,#parallel'))item.disabled=working||d.busy||live||!d.names.length
+ write('report',live?'请断开后再测速。':d.busy?d.phase:d.report||'每条测 3 次，显示成功样本的中位数。下载每条最多 2 MiB，并发时共享带宽。')
  write('history',d.logs.join('\n')||'等待导入订阅')
- write('provider',d.names.length?d.provider:'我的订阅')
- write('lastUpdate',d.updated?'上次更新 '+new Date(d.updated).toLocaleString()+' · '+(d.rules?d.rules+' 条分流规则':'本地默认规则'):'')
- if((d.names.length||d.remember)&&!d.busy)el('save').checked=d.remember
- if(!d.busy)el('hours').value=d.refreshHours||0
- el('autoSettings').style.display=d.remember&&d.refresh?'flex':'none'
- write('stored',d.remember?'已加密保存':d.names.length?'仅本次使用':'')
  write('diag',live?'Mihomo '+d.version+' · '+(d.unreachable?'无法读取内核状态':d.verified?'最近一次 HTTPS 验证 '+new Date(d.verified).toLocaleTimeString():'直连模式'):'当前未连接')
  write('proxyInfo',live?'本地端口 127.0.0.1:'+d.port+' · '+(d.current||chosen(d)):'开启日常上网或 TUN 前，请先断开其他代理。两个开关都关闭时仅使用本地端口。')
  write('trayTip',d.tray?'关闭窗口后小付 VPN 会留在托盘。右键小猫图标可断开或退出。':'关闭此窗口会停止内核并退出。')
- let signature=JSON.stringify([d.names,d.delays,d.selected,d.speeds,d.favorites,d.protocols])
+ let signature=JSON.stringify([d.profileId,d.names,d.delays,d.samplesByNode,d.selected,d.speeds,d.favorites,d.protocols,d.current,d.mode])
  if(signature!==drawn){drawn=signature;drawCards(d)}
  let secs=Math.max(0,Math.floor((now-d.since)/1000))
  write('go',live?'Ⅱ　断开　'+[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(x=>String(x).padStart(2,'0')).join(':'):d.names.length?'▶　连接':'＋　导入订阅')
+ el('go').hidden=tab===2&&!d.names.length
  el('go').disabled=!live&&(working||d.busy)
  el('cancel').hidden=!d.busy
  write('msg',notice||(working||d.busy?d.phase||'处理中…':live?(d.tray?'关闭窗口后仍在托盘运行':'已连接，可在线路页切换'):d.names.length?(d.kind==='local'?'仅本地端口 · ':'')+chosen(d):'从订阅页开始，导入自己的节点'))
@@ -133,16 +199,25 @@ function drawCards(d=data){
   const b=document.createElement('button');b.className='node'+(i===d.selected?' on':'');b.setAttribute('aria-pressed',i===d.selected)
   const title=document.createElement('strong');title.textContent=chosen({...d,selected:i});b.title=title.textContent;b.append(title)
   const s=document.createElement('small')
-  s.textContent=i===-1?'优先选择低延迟线路':i===-2?'按顺序选择可用线路':d.protocols[i]+' · '+(d.delays[i]===undefined?'未测延迟':d.delays[i]?d.delays[i]+' ms':'未通过')
+  s.textContent=i===-1?'综合选线 · 每 60 秒复查':i===-2?'按订阅顺序切换 · 每 30 秒检查':d.protocols[i]+' · '+(d.delays[i]===undefined?'未测延迟':d.delays[i]?d.delays[i]+' ms':'未通过')
+  if(i<0&&d.selected===i&&d.current&&d.mode!=='direct'){const actual=document.createElement('b');actual.className='fast';actual.textContent='正在使用 · '+d.current;b.append(actual)}
   if(d.delays[i]===0)s.className='bad'
   b.append(s)
+  const q=d.samplesByNode?.[i]
+  if(q){
+   const detail=document.createElement('small')
+   detail.textContent='抖动 '+(q.jitter==null?'—':q.jitter+' ms')+' · 失败 '+q.failed+'/'+q.total+' ('+Math.round(100*q.failed/q.total)+'%)'
+   detail.title='延迟取成功样本的中位数，抖动取相邻成功样本的平均差值'
+   if(q.failed)detail.className='bad'
+   b.append(detail)
+  }
   if(d.speeds[i]){let rate=document.createElement('b');rate.className=d.speeds[i].error?'bad':'fast';rate.textContent=d.speeds[i].error?'下载未通过':(d.speeds[i].mbps/8).toFixed(2)+' MB/s'+(d.speeds[i].partial?' · 部分':'');b.append(rate)}
   b.onclick=()=>act('set',{i});wrap.append(b)
   if(i>=0){let f=document.createElement('button'),fav=d.favorites.includes(d.names[i]);f.className='fav'+(fav?' active':'');f.textContent=fav?'★':'☆';f.title=fav?'取消收藏':'收藏线路';f.onclick=()=>act('fav',{i});wrap.append(f)}
   list.append(wrap)
  }
  if(!indices.length){let e=document.createElement('div');e.className='empty box';e.textContent=d.names.length?'没有匹配的线路':'请先在订阅页添加线路';list.append(e)}
- write('hint',d.names.length?'连接中可直接换线。新线路验证失败时，会尝试恢复之前的选择。':'')
+ write('hint',d.names.length?'自动选择优先稳定，再看延迟、抖动和已有下载速度，故障转移按订阅原顺序切换。已建立的长连接可能需要重新打开。':'')
 }
 el('search').oninput=el('order').onchange=()=>drawCards()
 async function request(a,extra={}){
@@ -157,13 +232,30 @@ async function act(a,extra={}){
  if(a!=='state'&&working&&a!=='stop')return
  const id=++seq
  if(a==='state')inFlight=true
- else{working=true;notice='';if(data.names)render(data)}
+ else{working=true;notice='';latest=id;if(data.names)render(data)}
  try{
   let d=await request(a,extra)
-  if(a!=='state'){working=false;if(a==='load'){onlyFav=false;el('search').value='';el('order').value='default';drawn=''}if(a==='test'||a==='testAll'||a==='physical'){el('order').value='delay';drawn=''}if(a==='speedAll'){el('order').value='speed';drawn=''}}
-  if(a!=='state'||id>=latest){latest=Math.max(id,latest);render(d)}
+  if(a!=='state'){
+   working=false;latest=seq
+   if(a==='set'&&extra.i<0&&!d.since)notice=d.mode==='direct'?'当前为全部直连，切换到分流或代理模式后才会使用线路。':extra.i===-1?'连接时自动检测稳定性和延迟，参考已有下载结果。':'连接时按订阅顺序选可用线路，故障时自动切换。'
+   if(['load','switch','clear'].includes(a)){
+    onlyFav=false;el('search').value='';el('order').value='default';drawn=''
+    write('reason','')
+    if(a==='clear'){
+     if(!d.profiles?.length)el('save').checked=false
+     notice=d.profiles?.length?'已删除当前订阅，现使用 '+d.provider:'已删除当前订阅。'
+    }else{
+     notice=(a==='switch'?'已切换至 '+d.provider:extra.s?'已导入':'已更新')+' · '+importStats(d)
+    }
+   }
+   if(a==='test'||a==='testAll'||a==='physical'){el('order').value='delay';drawn=''}
+   if(a==='speedAll'){el('order').value='speed';drawn=''}
+  }
+  if(a!=='state'||id>latest){latest=Math.max(id,latest);render(d)}
   return true
  }catch(e){
+  if(a==='state'&&id<=latest)return false
+  if(a!=='state'){working=false;latest=seq}
   notice=e instanceof TypeError?'无法连接本机客户端，请重新打开小付 VPN。':e.message
   if(a==='load')write('reason',notice)
   write('msg',notice);if(data.names)render(data);return false
@@ -171,14 +263,37 @@ async function act(a,extra={}){
 }
 async function cancelJob(){await request('cancel');write('msg','正在取消…')}
 async function shutdown(){if(data.since&&!confirm('退出后将断开连接。确定退出？'))return;await request('quit');window.close()}
-async function clearProfile(){if(!confirm('清空线路并移除本机保存的订阅？'))return;if(await act('clear')){el('source').value='';el('save').checked=false;write('reason','')}}
-function setKeep(){if(data.names?.length)act('prefs',{save:el('save').checked,hours:+el('hours').value})}
-function toggleKind(k){act('set',{kind:data.kind===k?'local':k})}
-function refresh(){if(data.refresh)act('load');else page(2)}
+async function switchProfile(id){
+ if(!id||id===data.profileId)return
+ if(await act('switch',{id}))page(1)
+ else el('profiles').value=data.profileId
+}
+async function clearProfile(){
+ if(!data.profileId||!confirm('仅删除当前订阅“'+data.provider+'”及其本机副本？其他订阅将保留。'))return
+ await act('clear')
+}
+function setKeep(){
+ if(data.profileId)act('prefs',{save:el('save').checked,hours:+el('hours').value})
+}
+function toggleKind(k){
+ const next=data.kind===k?'local':k
+ const reconnect=!!data.since&&next==='tun'
+ if(reconnect&&!confirm('允许 Windows 授权后会断开当前线路，并尝试用虚拟网卡重新连接。继续吗？'))return
+ act('set',{kind:next,reconnect})
+}
+async function watchExit(){
+ try{
+  const r=await fetch('/api',{method:'POST',headers:{'X-Key':key},body:JSON.stringify({a:'window'})})
+  if(await r.text()==='quit'){window.close();return}
+ }catch{}
+ setTimeout(watchExit,3000)
+}
+watchExit()
+function refresh(){if(data.refresh)act('load')}
 el('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';if(f.size>2000000)return write('reason','文件超过 2 MB');try{el('source').value=await f.text();await importNow()}catch{write('reason','读取文件失败')}}
-async function importNow(){write('reason','');if(!el('source').value.trim())return write('reason','请先粘贴订阅，或点选择文件。');if(await act('load',{s:el('source').value,save:el('save').checked})){el('source').value='';page(1)}}
+async function importNow(){write('reason','');if(!el('source').value.trim())return write('reason','请先粘贴订阅，或点选择文件。');if(await act('load',{s:el('source').value,save:el('saveNew').checked})){el('source').value='';el('saveNew').checked=false;page(1)}}
 function connect(){if(!data.names?.length)return page(2);act(data.since?'stop':'connect')}
-window.addEventListener('pagehide',()=>fetch('/api',{method:'POST',keepalive:true,headers:{'X-Key':key},body:JSON.stringify({a:'close'})}).catch(()=>{}));act('state').then(()=>{if(data.names?.length&&!data.since)page(1)});setInterval(()=>act('state'),1200)
+window.addEventListener('pagehide',()=>fetch('/api',{method:'POST',keepalive:true,headers:{'X-Key':key},body:JSON.stringify({a:'close'})}).catch(()=>{}));act('state').then(()=>{if(data.names?.length&&!data.since)page(1)});setInterval(()=>act('state'),600)
 </script></html>
 
 

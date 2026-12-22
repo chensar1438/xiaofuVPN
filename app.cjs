@@ -2,11 +2,15 @@
 const fs=require('fs'),http=require('http'),net=require('net'),cp=require('child_process'),path=require('path')
 const token=()=>require('crypto').randomBytes(24).toString('hex'),key=token(),host='127.0.0.1',wait=n=>new Promise(r=>setTimeout(r,n)),target='https://www.gstatic.com/generate_204'
 const vault=require('./vault.cjs'),{receive}=require('./profiles.cjs'),{measure}=require('./speed.cjs')
+const connection=require('./connection.cjs'),batch=require('./batch.cjs')
+const desktop=require('./desktop.cjs'),quality=require('./quality.cjs')
+let samplesByNode={}
 const tray=process.argv.includes('--tray')
-let rules=[],updated=0,remember=false,speeds={},favorites=[],job,quitting,shutdown,stopping,refreshHours=0,nextRefresh=0,activeProfile='临时导入',verified=0,closingAt=0,restoring=false
+let rules=[],updated=0,remember=false,speeds={},favorites=[],job,quitting,shutdown,stopping,refreshHours=0,nextRefresh=0,activeProfile='临时导入',profileId='',profiles=[],skipped=0,truncated=0,verified=0,closingAt=0,restoring=false
 const home=path.join(process.env.LOCALAPPDATA,'XiaoFuVPN'),exe=path.join(__dirname,'mihomo.exe')
 fs.mkdirSync(home,{recursive:true})
 let report='',phase='',nodes=[],source='',usage={},selected=0,mode='rule',kind='system',run,busy=false,last=Date.now(),origin,logs=[],delays={}
+const results=new Map()
 function log(s){logs.unshift(new Date().toLocaleTimeString()+'  '+s);logs.length=Math.min(12,logs.length)}
 function fail(s){throw Object.assign(Error(s),{safe:true})}
 
@@ -20,59 +24,99 @@ initData()
 function choiceFor(i){return i===-1?'Auto':i===-2?'Fallback':'XF'+i}
 function label(i){return i===-1?'自动选择':i===-2?'故障转移':nodes[i]?.label}
 function assertActive(){if(quitting||job?.signal.aborted)fail('操作已取消')}
-function useProfile(p){
- nodes=p.nodes;usage=p.usage;source=p.source;rules=p.rules||[];updated=p.updated
- report='';delays={};speeds={};verified=0
- activeProfile=source.startsWith('https://tv1x1ezy.pages.dev/')?'CFPilot':source.startsWith('https://')?'edgetunnel':'本地配置'
+function profileKey(s){return require('crypto').createHash('sha256').update(String(s||'')).digest('hex').slice(0,20)}
+function profileName(s){
+ if(!s.startsWith('https://'))return '本地节点'
+ const u=new URL(s)
+ if(u.origin==='https://tv1x1ezy.pages.dev'&&u.pathname.startsWith('/sub/'))return 'CFPilot'
+ if(u.origin==='https://123.xiaofubaobao.ccwu.cc'&&/^\/sub\/?$/.test(u.pathname))return 'edgetunnel'
+ const domain=u.hostname.replace(/^www\./i,'')
+ if(net.isIP(domain)||domain.startsWith('[')||domain.split('.').some(x=>x.length>24))return '在线订阅'
+ return domain
 }
-function snapshot(){return {nodes,usage,source,rules,updated,selected,mode,kind,favorites,refreshHours}}
+function currentRecord(){
+ return {id:profileId,name:activeProfile,nodes,usage,source,rules,updated,selected,mode,kind,favorites,refreshHours,skipped,truncated,remember}
+}
+function schedule(){nextRefresh=remember&&source.startsWith('https://')&&refreshHours?Date.now()+3600000*refreshHours:0}
+function useProfile(p={}){
+ if(profileId&&profileId!==p.id&&profiles.some(item=>item.id===profileId)){
+  results.set(profileId,{delays,speeds,samplesByNode})
+ }
+ nodes=p.nodes||[];usage=p.usage||{};source=p.source||'';rules=p.rules||[];updated=p.updated||0
+ skipped=p.skipped||0;truncated=p.truncated||0;profileId=p.id||'';activeProfile=p.name||'我的订阅'
+ remember=!!p.remember;selected=p.selected??0;mode=p.mode||'rule';kind=p.kind||'system'
+ favorites=p.favorites||[];refreshHours=p.refreshHours||0
+ const prior=results.get(profileId)
+ samplesByNode=prior?.samplesByNode||{};report='';delays=prior?.delays||{};speeds=prior?.speeds||{};verified=0;schedule()
+ results.delete(profileId)
+ if(nextRefresh&&updated+refreshHours*3600000<Date.now())nextRefresh=Date.now()+3000
+}
+function upsert(record){
+ return profiles.some(p=>p.id===record.id)?profiles.map(p=>p.id===record.id?record:p):[...profiles,record]
+}
+// Commit saved profiles first. A failed Windows write must leave the old subscription active.
+async function saveRecords(records,active){
+ const saved=records.filter(p=>p.remember)
+ try{
+  if(saved.length)await vault.save({version:2,current:saved.find(p=>p.id===active)?.id||saved[0].id,profiles:saved})
+  else if(profiles.some(p=>p.remember))vault.forget()
+ }catch{fail('Windows 加密存储更新失败，已保留原存档。')}
+}
 async function persist(){
- if(remember)try{await vault.save(snapshot())}catch{fail('Windows 加密保存失败，当前配置仅本次可用。')}
+ if(!profileId)return
+ const next=upsert(currentRecord())
+ if(remember)await saveRecords(next,profileId)
+ profiles=next
 }
-function schedule(){nextRefresh=refreshHours?Date.now()+3600000*refreshHours:0}
 async function restore(){
  if(!vault.exists())return
  try{
-  const p=await vault.read()
-  if(!p?.nodes?.length||!p.source)throw Error()
-  useProfile(p);remember=true;selected=p.selected??0;mode=p.mode||'rule';kind=p.kind||'system'
-  favorites=p.favorites||[];refreshHours=p.refreshHours||0;schedule()
-  if(nextRefresh&&updated+refreshHours*3600000<Date.now())nextRefresh=Date.now()+3000
-  log('已从 Windows 加密存储恢复 '+nodes.length+' 条线路')
+  const data=await vault.read()
+  const saved=Array.isArray(data?.profiles)?data.profiles:[data]
+  const restored=saved.filter(p=>p?.nodes?.length&&p.source&&p.remember!==false).map(p=>({
+   ...p,id:p.id||profileKey(p.source),name:profileName(p.source),remember:true
+  }))
+  if(!restored.length)throw Error()
+  profiles=restored
+  useProfile(profiles.find(p=>p.id===data.current)||profiles[0])
+  log('已从 Windows 加密存储恢复 '+profiles.length+' 份订阅')
  }catch{log('已保存的订阅无法读取，请重新导入。')}
 }
 async function load(s,save=remember){
  const p=await receive(s,job?.signal)
  assertActive()
- const old=source===p.source,previous=label(selected)
- let idx=old?(selected<0?selected:p.nodes.findIndex(x=>x.label===previous)):0
- if(selected>=0&&idx<0)idx=0
+ const id=profileKey(p.source),previous=profiles.find(x=>x.id===id)
+ const selectedBefore=previous?.selected??0
+ const previousLabel=previous?.nodes[selectedBefore]?.label
+ const idx=selectedBefore<0?selectedBefore:Math.max(0,p.nodes.findIndex(x=>x.label===previousLabel))
  const cfg=config({},'local','rule',0,p.nodes,p.rules)
  delete cfg['external-controller'];delete cfg.secret;delete cfg['mixed-port']
  await new Promise((ok,no)=>{
-  const c=cp.execFile(exe,['-d',home,'-t','-f','-'],{windowsHide:true,timeout:16000},err=>err?no(Object.assign(Error('订阅未通过内核校验，已保留上次线路。'),{safe:true})):ok())
+  const c=cp.execFile(exe,['-d',home,'-t','-f','-'],{windowsHide:true,timeout:16000,signal:job?.signal},err=>err?no(Object.assign(Error('订阅未通过内核校验，已保留上次线路。'),{safe:true})):ok())
   c.stdin.on('error',()=>{});c.stdin.end(JSON.stringify(cfg))
  })
  assertActive()
- const fav=old?favorites.filter(x=>p.nodes.some(n=>n.label===x)):[]
- if(save){
-  try{await vault.save({...p,selected:idx,mode,kind,favorites:fav,refreshHours:old?refreshHours:0})}
-  catch{fail('无法加密保存，请取消勾选“记住订阅”重试。')}
- }
- if(!save&&remember)vault.forget()
- useProfile(p);remember=save;selected=idx;favorites=fav;if(!old)refreshHours=0
- schedule();log(activeProfile+' 已导入 '+nodes.length+' 条线路 · '+rules.length+' 条订阅规则')
+ const fav=(previous?.favorites||[]).filter(x=>p.nodes.some(n=>n.label===x))
+ const keep=save||!!previous?.remember
+ const next={...p,id,name:profileName(p.source),selected:idx,mode:previous?.mode||mode,kind:previous?.kind||kind,
+  favorites:fav,refreshHours:keep?previous?.refreshHours||0:0,remember:keep}
+ const records=upsert(next)
+ if(keep)await saveRecords(records,id)
+ results.delete(id)
+ profiles=records;useProfile(next)
+ log(activeProfile+' 已导入 '+nodes.length+' 条线路'+(skipped?' · 已跳过 '+skipped+' 条':'')+(truncated?' · 超过上限 '+truncated+' 条':''))
 }
 function port(){return new Promise((ok,no)=>{let s=net.createServer().on('error',no).listen(0,host,()=>{let p=s.address().port;s.close(()=>ok(p))})})}
 function config(r,k,m,i,items=nodes,profileRules=rules){
  let names=items.map(x=>x.n.name),choice=i===-1?'Auto':i===-2?'Fallback':names[i]
  let localRules=['IP-CIDR,127.0.0.0/8,DIRECT,no-resolve','IP-CIDR,10.0.0.0/8,DIRECT,no-resolve','IP-CIDR,192.168.0.0/16,DIRECT,no-resolve','IP-CIDR,172.16.0.0/12,DIRECT,no-resolve','DOMAIN-SUFFIX,cn,DIRECT','MATCH,Route']
- return {'mixed-port':r.port,'bind-address':host,'allow-lan':false,'external-controller':host+':'+r.ctl,secret:r.secret,mode:m,'log-level':'warning',proxies:items.map(x=>x.n),'proxy-groups':[{name:'Route',type:'select',proxies:[choice,...['Auto','Fallback',...names].filter(v=>v!==choice)]},...['Auto','Fallback'].map((name,j)=>({name,type:j?'fallback':'url-test',url:target,interval:300,lazy:true,proxies:names}))],rules:profileRules?.length?profileRules:localRules,'geodata-mode':true,profile:{'store-selected':false},...(k==='tun'?{tun:{enable:true,device:'Mihomo',stack:'mixed','auto-route':true,'auto-detect-interface':true,'dns-hijack':['any:53']},dns:{enable:true,'enhanced-mode':'fake-ip',nameserver:['223.5.5.5','1.1.1.1']}}:{})}
+ return {'mixed-port':r.port,'bind-address':host,'allow-lan':false,'external-controller':host+':'+r.ctl,secret:r.secret,mode:m,'log-level':'warning',proxies:items.map(x=>x.n),'proxy-groups':[{name:'Route',type:'select',proxies:[choice,...['Auto','Fallback',...names].filter(v=>v!==choice)]},{name:'Auto',type:'select',proxies:names},{name:'Fallback',type:'fallback',url:target,interval:30,timeout:4000,lazy:true,proxies:names}],rules:profileRules?.length?profileRules:localRules,'geodata-mode':true,profile:{'store-selected':false},...(k==='tun'?{tun:{enable:true,device:'Mihomo',stack:'mixed','auto-route':true,'auto-detect-interface':true,'dns-hijack':['any:53']},dns:{enable:true,'enhanced-mode':'fake-ip',nameserver:['223.5.5.5','1.1.1.1']}}:{})}
 }
 
-async function api(r,url,body){
- let res=await fetch('http://'+host+':'+r.ctl+url,{headers:{Authorization:'Bearer '+r.secret,'Content-Type':'application/json'},signal:url.includes('/delay?')&&job?AbortSignal.any([job.signal,AbortSignal.timeout(8500)]):AbortSignal.timeout(8500),...(body?{method:url==='/configs'?'PATCH':'PUT',body:JSON.stringify(body)}:{})})
- if(!res.ok)throw Error('api')
+async function api(r,url,body,signal=job?.signal){
+ const timeout=url.startsWith('/group/')?25000:8500
+ let res=await fetch('http://'+host+':'+r.ctl+url,{headers:{Authorization:'Bearer '+r.secret,'Content-Type':'application/json'},signal:url.includes('/delay?')&&signal?AbortSignal.any([signal,AbortSignal.timeout(timeout)]):AbortSignal.timeout(timeout),...(body?{method:url==='/configs'?'PATCH':'PUT',body:JSON.stringify(body)}:{})})
+ if(!res.ok){await res.body?.cancel();throw Error('api')}
  return res.status===204?{}:res.json()
 }
 
@@ -92,34 +136,46 @@ function ended(p,ms=4000){
 async function stop(){
  if(stopping)return stopping
  const r=run;if(!r)return
- run=null;verified=0
+ run=null;r.life.abort();verified=0
  stopping=(async()=>{
  if(r.guard&&r.guard.exitCode===null){
  r.guard.stdin.end('q');await ended(r.guard,6500)
  }
- if(r.core.exitCode===null)r.core.kill()
+ if(r.core.exitCode===null){if(r.elevated)r.core.stdin.end();else r.core.kill()}
  await ended(r.core)
  if(r.system)await recover()
  log('已停止内核')
  })()
  try{await stopping}finally{stopping=null}
 }
-async function start(k,m,i,nic){
+async function start(k,m,i,nic,preflight=false,testing=null,verifiedAuto){
  if(stopping)await stopping
  assertActive()
- let r={port:await port(),ctl:await port(),secret:token()}
+ let r={life:new AbortController(),port:await port(),ctl:await port(),secret:token()}
  assertActive()
- let core=r.core=cp.spawn(exe,['-d',home,'-f','-'],{windowsHide:true})
+ const cfg=config(r,k,m,i)
+ if(testing){r.lanes=await batch.isolate(cfg,testing.download);assertActive()}
+ if(nic)cfg['interface-name']=nic
+ if(preflight&&m!=='direct'){
+  phase='正在检查节点域名'
+  await connection.fixDNS(cfg,i,job?.signal,log)
+  assertActive();phase='正在启动内核'
+ }
+ r.elevated=k==='tun'
+ if(r.elevated)phase='正在等待 Windows 管理员授权'
+ let core=r.core=r.elevated?await desktop.take(job?.signal):cp.spawn(exe,['-d',home,'-f','-'],{windowsHide:true})
  run=r
  core.on('error',()=>log('无法打开 mihomo.exe'));core.stdin.on('error',()=>{})
- for(let s of [core.stdout,core.stderr])s.on('data',d=>{if(/level=(error|fatal)/i.test(d.toString())&&/tun listener|start tun|tun device/i.test(d.toString()))r.tunError=true;if(/level=(error|fatal)/i.test(d.toString()))log('内核报告错误，请检查节点配置和运行权限')})
- const cfg=config(r,k,m,i)
- if(nic)cfg['interface-name']=nic
- core.stdin.end(JSON.stringify(cfg))
+ for(let s of [core.stdout,core.stderr])s.on('data',d=>{connection.observe(r,d);if(/level=(error|fatal)/i.test(d.toString())&&/tun listener|start tun|tun device/i.test(d.toString()))r.tunError=true;if(/level=(error|fatal)/i.test(d.toString()))log('内核报告错误，请检查节点配置和运行权限')})
+ if(r.elevated)core.stdin.write(JSON.stringify(cfg)+'\n');else core.stdin.end(JSON.stringify(cfg))
  core.on('exit',()=>{if(run===r){log('内核意外停止');stop().catch(()=>{})}})
  for(let j=0;j<65;j++){assertActive();try{r.version=(await api(r,'/version')).version;break}catch{if(core.exitCode!==null)break;await wait(100)}}
  assertActive();if(!r.version)fail('内核启动失败，请检查配置或 TUN 权限')
  if(m==='global')await api(r,'/proxies/GLOBAL',{name:'Route'})
+ if(i===-1&&Number.isInteger(verifiedAuto)&&m!=='direct'){
+  await api(r,'/proxies/Auto',{name:'XF'+verifiedAuto})
+  r.autoIndex=verifiedAuto;r.nextCheck=Date.now()+60000
+ }else if(preflight&&m!=='direct')await prepareGroup(r,i)
  return r
 }
 async function guard(r,sys){
@@ -131,35 +187,81 @@ async function guard(r,sys){
 }
 
 async function verifyProxy(r,direct=false){
- for(const url of [target,'https://www.cloudflare.com/cdn-cgi/trace']){
-  assertActive();if(run!==r)return false
-  const ok=await new Promise(resolve=>cp.execFile('curl.exe',['-q',...(direct?['--noproxy','*']:['--noproxy','','--proxy','http://127.0.0.1:'+r.port]),'--max-time','9','-s','-o','NUL','-w','%{http_code}',url],{windowsHide:true,timeout:11000,signal:job?.signal},(err,out)=>resolve(!err&&out.trim()===(url===target?'204':'200'))))
-  assertActive();if(ok)return true
- }
- return false
+ const ok=await connection.probe(r,direct,job?.signal,()=>{assertActive();if(run!==r)fail('内核已停止。')})
+ if(!ok)log(connection.reason(r))
+ return ok
 }
 
-async function delay(r,n){
+async function delay(r,n,timeout=7500){
  for(const address of [target,'https://www.cloudflare.com/cdn-cgi/trace']){
   if(run!==r||job?.signal.aborted)return 0
-  try{let t=await api(r,'/proxies/'+n+'/delay?timeout=7500&url='+encodeURIComponent(address));if(t.delay>0){if(address!==target)log('备用检测地址可达');return t.delay}}catch{}
+  try{let t=await api(r,'/proxies/'+n+'/delay?timeout='+timeout+'&url='+encodeURIComponent(address));if(t.delay>0)return t.delay}catch{}
  }
  return 0
 }
 function checkNetwork(k){
- if(k==='local')return
  const adapters=Object.entries(require('os').networkInterfaces())
  if(adapters.some(([name,list])=>/Elephant Network|^Mihomo$|^Clash( Mi)?$|^Meta Tunnel$/i.test(name)&&list.some(x=>!x.internal)))
- fail('检测到其他代理的虚拟网卡。请先断开 Elephant 等客户端的 TUN，再连接。')
+ {
+  if(k==='local')log('检测到其他代理的虚拟网卡，本地端口连接可能受影响。')
+  else fail('检测到其他代理的虚拟网卡。请先断开 Elephant 等客户端的 TUN，再连接。')
+ }
  if(k==='tun'){
  const proxy=cp.spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$v=Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';if($v.ProxyEnable -or $v.AutoConfigURL){exit 2}"],{windowsHide:true,timeout:6000})
  if(proxy.status!==0)fail('请先关闭正在使用的系统代理或 PAC，再开启 TUN。')
- let result=cp.spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','if(!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){exit 1}'],{windowsHide:true,timeout:6000})
- if(result.status!==0)fail('整机接管需要管理员权限。请右键以管理员身份运行小付 VPN，或选择日常上网。')
+
  }
 }
 
 
+async function measureQuality(r,signal,progress){
+ const all=nodes.map((_,i)=>i),stats={}
+ if(signal)require('node:events').setMaxListeners(nodes.length+20,signal)
+ let done=0
+ function check(){if(run!==r||signal?.aborted||quitting)fail('操作已取消')}
+ await batch.pool(all,all.length,async i=>{
+  const samples=[]
+  for(let round=0;round<3;round++){
+   check()
+   let ms=0
+   try{
+    const result=await api(r,'/proxies/XF'+i+'/delay?timeout=3600&url='+encodeURIComponent(target),undefined,signal)
+    ms=Number(result.delay)||0
+   }catch{}
+   check()
+   samples.push(ms)
+   if(progress)progress(++done,all.length*3,i,round===2?quality.summarize(samples):null)
+   if(round<2)await wait(100)
+  }
+  stats[i]=quality.summarize(samples)
+ })
+ return stats
+}
+async function chooseAuto(r,background=false){
+ const signal=background?r.life.signal:job?.signal
+ const stats=await measureQuality(r,signal,background?null:(done,total)=>{phase='综合选线 · 已检测 '+done+' / '+total+' 次'})
+ if(run!==r||signal?.aborted||background&&(busy||selected!==-1||mode==='direct'))return
+ const previous=r.autoIndex??-1
+ const winner=quality.best(stats,speeds,previous)
+ samplesByNode=stats;delays=Object.fromEntries(Object.entries(stats).map(([i,q])=>[i,q.median]))
+ if(winner<0)fail('三次检测均未找到可用线路，请检查网络或更换订阅。')
+ await api(r,'/proxies/Auto',{name:'XF'+winner})
+ r.autoIndex=winner;r.nextCheck=Date.now()+60000
+ if(previous!==winner)log('自动选择 · '+label(winner)+' · 中位数 '+delays[winner]+' ms')
+}
+async function prepareGroup(r,index){
+ if(index>=0)return
+ if(index===-1)return chooseAuto(r)
+ phase='故障转移 · 正在检查可用线路'
+ let measured
+ try{measured=await api(r,'/group/Fallback/delay?timeout=4000&url='+encodeURIComponent(target))}
+ catch{assertActive();fail('故障转移未找到可用线路，请检查网络。')}
+ assertActive()
+ const group=await api(r,'/proxies/Fallback')
+ const idx=nodes.findIndex(x=>x.n.name===group.now)
+ if(idx<0||!(measured[group.now]>0))fail('所选分组暂时没有可用线路。')
+ log('故障转移 · '+label(idx)+' · '+measured[group.now]+' ms')
+}
 async function liveSet(b){
  const r=run,old=selected,oldMode=mode
  const i=Number.isInteger(b.i)&&b.i>=-2&&b.i<nodes.length?b.i:old
@@ -173,8 +275,9 @@ async function liveSet(b){
  phase='正在验证新线路'
  try{
   if(oldMode==='direct'&&m==='direct'&&i!==old)fail('请先切换到按规则分流或全部走代理。')
+  if(m!=='direct'&&(i!==old||oldMode==='direct'))await prepareGroup(r,i)
   await apply(i,m)
-  if(m!=='direct'&&!await verifyProxy(r))throw Error()
+  if(m!=='direct'&&!await verifyProxy(r))fail(connection.reason(r)+' 已恢复原选择。')
   assertActive()
  }catch(e){
   if(run===r)try{await apply(old,oldMode)}catch{await stop();fail('恢复原线路失败，已断开。')}
@@ -201,77 +304,119 @@ async function runSpeed(){
   log(report)
  }catch(e){assertActive();fail(e.safe?e.message:'下载测试未完成，检查线路或稍后重试。')}finally{if(temp)await stop()}
 }
-async function runBatch(download,includeDelay){
+async function runBatch(download,includeDelay,width){
  if(!nodes.length)fail('请先导入订阅')
- if(run?.since)fail('批量下载测速前请先断开连接，避免切换正在使用的线路。')
+ if(run?.since)fail('请先断开连接，再批量测速。')
+ const total=nodes.length,all=nodes.map((_,i)=>i)
+ const limit=width==='all'?total:Math.min(total,[1,6,12].includes(+width)?+width:6)
+ const signal=job.signal
+ require('node:events').setMaxListeners(total+20,signal)
  report=''
- if(includeDelay){delays={};speeds={}}
- else speeds={}
- const total=nodes.length
- const maxBytes=2*1024*1024
- let completed=0,usable=0,fast=0
- let r
+ if(includeDelay){delays={};samplesByNode={}}
+ if(download)speeds={}
+ let done=0,usable=0,fast=0,r
+ function check(){
+  assertActive()
+  if(run!==r)fail('测速内核已停止。')
+ }
  try{
   phase='正在启动测速内核'
-  r=await start('local','global',selected)
-  for(let i=0;i<total;i++){
-   assertActive()
-   if(run!==r)fail('测速内核已停止。')
-   let latency
-   if(includeDelay){
-    phase='正在测延迟 · '+(i+1)+' / '+total
-    latency=delays[i]=await delay(r,'XF'+i)
-   }
-   if(download && (!includeDelay || latency)){
-    assertActive()
-    phase='正在测下载 · '+(i+1)+' / '+total+' · 最多 2 MiB/条'
-    try{
-     await api(r,'/proxies/Route',{name:'XF'+i})
-     assertActive()
-     const result=await measure(r.port,job?.signal,maxBytes)
-     assertActive()
-     speeds[i]=result
-     fast++
-    }catch(e){
-     assertActive()
-     speeds[i]={error:true}
+  r=await start('local','rule',0,undefined,false,{download})
+  r.errors=new Set()
+  if(includeDelay){
+   await measureQuality(r,signal,(count,maximum,i,stats)=>{
+    phase='延迟并测 · '+count+' / '+maximum+' 次'
+    if(stats){
+     samplesByNode[i]=stats;delays[i]=stats.median
+     if(stats.median)usable++
     }
-   }
-   if(latency)usable++
-   completed++
+   })
   }
-  report=(includeDelay?'延迟 '+usable+' / '+total+' 条可用。':'')+
-   (download?'下载 '+fast+' / '+total+' 条完成，每条最多 2 MiB。':'')
+  check()
+  const candidates=includeDelay?all.filter(i=>delays[i]>0):all
+  const concurrent=Math.min(limit,candidates.length)
+  if(download&&concurrent){
+   done=0
+   const progress=()=>{phase='下载测速 · '+concurrent+' 条并发 · 已完成 '+done+' / '+candidates.length}
+   progress()
+   await batch.pool(candidates,concurrent,async i=>{
+    check()
+    let result
+    try{result=await batch.download(r.lanes[i],signal)}catch{result={error:true}}
+    check()
+    speeds[i]=result
+    if(!result.error)fast++
+    done++;progress()
+   })
+  }
+  report=(includeDelay?'延迟 '+usable+' / '+total+' 条通过。':'')+
+   (download&&concurrent?'下载 '+fast+' / '+candidates.length+' 条完成。'+(concurrent>1?'并发共享带宽，结果仅供比较。':''):'')+
+   (download&&includeDelay&&usable<total?'跳过 '+(total-usable)+' 条未通过线路。':'')
+  if((includeDelay?!usable:!fast)&&r.errors.size)report+=' '+connection.reason(r)
   log(report)
  }finally{
-  if(r)await stop()
-  if(job?.signal.aborted)log('测速已取消，保留已完成的结果')
+  await stop()
+  if(signal.aborted){report='已取消，已保留完成的测速结果。';log(report)}
  }
 }
 async function action(b){
- if(b.a==='stop')return stop()
+ if(b.a==='stop'){desktop.release();return stop()}
  if(b.a==='speed')return runSpeed()
  if(b.a==='test')return runBatch(false,true)
- if(b.a==='speedAll')return runBatch(true,false)
- if(b.a==='testAll')return runBatch(true,true)
+ if(b.a==='speedAll')return runBatch(true,false,b.width)
+ if(b.a==='testAll')return runBatch(true,true,b.width)
  if(b.a==='prefs'){
+  if(!profileId)fail('请先导入订阅')
   const keep=!!b.save
-  if(keep&&!nodes.length)fail('请先导入订阅')
-  if(!keep){vault.forget();remember=false;refreshHours=0;schedule();log('已清除本机订阅副本');return}
-  const hours=[0,6,12,24].includes(b.hours)?b.hours:0
-  await vault.save({...snapshot(),refreshHours:hours})
-  remember=true;refreshHours=hours;schedule();log('已加密保存订阅');return
+  const hours=keep&&source.startsWith('https://')&&[6,12,24].includes(b.hours)?b.hours:0
+  const records=upsert({...currentRecord(),remember:keep,refreshHours:hours})
+  await saveRecords(records,profileId)
+  profiles=records;remember=keep;refreshHours=hours;schedule()
+  log(keep?'已加密保存当前订阅':'已移除当前订阅的本机副本');return
  }
  if(b.a==='fav'){
   const name=nodes[b.i]?.label;if(!name)return
   favorites=favorites.includes(name)?favorites.filter(n=>n!==name):[...favorites,name]
   return persist()
  }
- if(run?.since&&b.a==='set')return liveSet(b)
- if(run?.since&&b.a!=='test')fail('请先断开再更新订阅或直连筛选。')
+ if(run?.since&&b.a==='set'){
+  if(b.kind==='tun'&&kind!=='tun'&&b.reconnect){
+   phase='请在 Windows 授权窗口中确认'
+   await desktop.authorize(job?.signal)
+   assertActive()
+   await stop()
+   kind='tun'
+   await persist()
+   return action({a:'connect'})
+  }
+  return liveSet(b)
+ }
+ if(run?.since)fail('请先断开连接，再管理订阅或筛选线路。')
+ if(b.a==='switch'){
+  const next=profiles.find(x=>x.id===b.id)
+  if(!next)fail('找不到要切换的订阅。')
+  if(next.remember)await saveRecords(profiles,next.id)
+  useProfile(next)
+  log('已切换到 '+activeProfile+' · '+nodes.length+' 条线路');return
+ }
  if(b.a==='load')return load(b.s||source,b.s?!!b.save:remember)
- if(b.a==='clear'){vault.forget();remember=false;useProfile({nodes:[],usage:{},source:'',updated:0});favorites=[];selected=0;refreshHours=0;schedule();return}
- if(['system','tun','local'].includes(b.kind))kind=b.kind
+ if(b.a==='clear'){
+  const remaining=profiles.filter(x=>x.id!==profileId)
+  if(remember)await saveRecords(remaining,remaining[0]?.id)
+  results.delete(profileId)
+  profiles=remaining;useProfile(remaining[0])
+  log(remaining.length?'已删除当前订阅，切换到 '+activeProfile:'已清空所有订阅')
+  return
+ }
+ if(['system','tun','local'].includes(b.kind)){
+  if(b.kind==='tun'&&kind!=='tun'){
+   phase='请在 Windows 授权窗口中确认'
+   await desktop.authorize(job?.signal)
+   assertActive()
+  }
+  if(b.kind!=='tun')desktop.release()
+  kind=b.kind
+ }
  if(['rule','global','direct'].includes(b.mode))mode=b.mode
  if(Number.isInteger(b.i)&&b.i>=-2&&b.i<nodes.length)selected=b.i
  if(b.a==='set')return persist()
@@ -282,7 +427,7 @@ async function action(b){
   let names=(info.stdout||'').trim().split(/\r?\n/).filter(n=>require('os').networkInterfaces()[n]?.some(x=>x.family==='IPv4'))
   if(names.length!==1)fail('无法唯一确定物理网卡，请只保留一个可用的 Wi-Fi 或有线连接。')
   let nic=names[0],hits=[],done=0
-  report='';delays={}
+  report='';delays={};samplesByNode={}
   try{
    let r=await start('local','rule',0,nic)
    if((await api(r,'/configs'))['interface-name']!==nic)fail('绑定物理网卡失败，已停止筛选。')
@@ -308,20 +453,21 @@ async function action(b){
  if(b.a!=='connect')return
  try{
  phase='正在检查网络环境';checkNetwork(kind)
- phase='正在启动内核';let r=await start('local',mode,selected)
- phase='正在验证 HTTPS 转发';if(mode!=='direct'&&!await verifyProxy(r))fail('HTTPS 转发未通过，请换线路重试。未开启系统代理。')
+ phase='正在启动内核';let r=await start('local',mode,selected,undefined,true)
+ phase='正在验证 HTTPS 转发';if(mode!=='direct'&&!await verifyProxy(r))fail(connection.reason(r)+(kind==='system'?' 未开启系统代理。':kind==='tun'?' 未开启虚拟网卡。':''))
  if(kind==='tun'){
+  const verifiedAuto=r.autoIndex
   await stop()
   checkNetwork(kind)
   phase='正在启用虚拟网卡'
-  r=await start('tun',mode,selected)
-  await guard(r,false)
+  r=await start('tun',mode,selected,undefined,true,null,verifiedAuto)
+  // The elevated bridge watches its control pipe and owns the TUN core.
   phase='正在验证整机接管'
   await wait(1100)
   const active=cp.spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$a=Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.Name -eq 'Mihomo' };if(!$a -or !(Get-NetRoute -AddressFamily IPv4 -InterfaceIndex $a.ifIndex -ErrorAction SilentlyContinue | Where-Object DestinationPrefix -match '/[012]$')){exit 2}"],{windowsHide:true,timeout:8500})
   if(active.status!==0)fail('没有确认虚拟网卡或接管路由，已停止 TUN。')
   if(r.tunError||run!==r||!(await api(r,'/configs')).tun?.enable)fail('虚拟网卡启动失败，请检查管理员权限或改用日常上网。')
-  if(mode!=='direct'&&!await verifyProxy(r,true))fail('线路预检通过，但开启 TUN 后检测失败。已停止接管，请改用日常上网。')
+  if(mode!=='direct'&&!await verifyProxy(r,true))fail('开启 TUN 后检测失败，已停止接管。'+connection.reason(r))
  }
  phase='正在设置网络';if(kind!=='tun')await guard(r,kind==='system')
  if(run!==r)fail('内核已停止')
@@ -333,7 +479,8 @@ async function state(){
  let r=run,stats={},current='',unreachable=false
  if(r?.since)try{stats=await api(r,'/connections');let p=(await api(r,'/proxies')).proxies;current=p[p.Route.now]?.now||p.Route.now}catch{unreachable=true}
  if(r!==run){r=null;stats={};current=''}
- return {phase,report,verified,unreachable,version:r?.version,provider:activeProfile,remember,updated,refreshHours,favorites,speeds,tray,rules:rules.length,protocols:nodes.map(x=>x.n.type.toUpperCase()+' · '+x.n.network.toUpperCase()),names:nodes.map(x=>x.label),usage,selected,mode,kind,logs,delays,busy,since:r?.since,port:r?.since?r.port:0,up:stats.uploadTotal||0,down:stats.downloadTotal||0,current:current.startsWith('XF')?nodes[+current.slice(2)]?.label:'',refresh:source.startsWith('https://')}
+ const summaries=profiles.map(p=>({id:p.id,name:p.name||profileName(p.source),count:Array.isArray(p.nodes)?p.nodes.length:0,remember:!!p.remember}))
+ return {samplesByNode,phase,report,verified,unreachable,version:r?.version,provider:activeProfile,profileId,profiles:summaries,remember,updated,refreshHours,favorites,speeds,tray,rules:rules.length,skipped,truncated,protocols:nodes.map(x=>x.n.type.toUpperCase()+' · '+(x.n['reality-opts']?'Reality'+(x.n.flow?' · Vision':''):String(x.n.network||'tcp').toUpperCase())),names:nodes.map(x=>x.label),usage,selected,mode,kind,logs,delays,busy,since:r?.since,port:r?.since?r.port:0,up:stats.uploadTotal||0,down:stats.downloadTotal||0,current:current.startsWith('XF')?nodes[+current.slice(2)]?.label:'',refresh:source.startsWith('https://')}
 }
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer')
@@ -343,17 +490,18 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Content-Type',png?'image/png':'image/x-icon')
   return res.end(fs.readFileSync(path.join(__dirname,png?'cat.png':'cat.ico')))
  }
- if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync('index.html','utf8').replace('<title>小付 VPN</title>',process.argv.includes('--import-stdin')?'<title>小付 VPN · CFPilot</title>':'<title>小付 VPN</title>'))}
+ if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync('index.html','utf8'))}
  if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-key']!==key)return res.writeHead(403).end()
  try{
  last=Date.now()
  let data='';req.setEncoding('utf8');for await(const c of req){data+=c;if(data.length>2100000)fail('内容过长')}
  let b=JSON.parse(data)
+ if(b.a==='window'){if(quitting)return res.end('quit');return desktop.watch(res)}
  if(b.a==='close'){if(!tray)closingAt=Date.now()+800;return res.end('{}')}
  closingAt=0
  if(b.a==='cancel'){if(job){job.abort();phase='正在取消…'}return res.end('{}')}
  if(b.a==='quit'){res.end('{}');quit();return}
- if(b.a==='stop'){job?.abort();await stop()}
+ if(b.a==='stop'){job?.abort();desktop.release();await stop()}
  else if(b.a!=='state')await doJob(b)
  res.end(JSON.stringify(await state()))
  }catch(e){res.end(JSON.stringify({error:e.safe?e.message:'操作失败，请检查订阅格式、权限和网络'}))}
@@ -366,11 +514,12 @@ async function doJob(b){
 }
 function quit(){
  if(shutdown)return shutdown
- quitting=true;job?.abort()
+ quitting=true;job?.abort();desktop.release()
+ const closed=desktop.closeWindows()
  shutdown=(async()=>{
   await stop()
   for(let n=0;busy&&n<65;n++)await wait(100)
-  await stop();process.exit(0)
+  await stop();await closed;process.exit(0)
  })()
  return shutdown
 }
@@ -385,6 +534,11 @@ function show(){
 async function tick(){
  if(quitting)return
  if(!tray&&((closingAt&&Date.now()>closingAt)||Date.now()-last>90000))return quit()
+ if(!busy&&run?.since&&selected===-1&&mode!=='direct'&&!run.refreshing&&Date.now()>=(run.nextCheck||0)){
+  const r=run;r.refreshing=true
+  try{await chooseAuto(r,true)}catch{if(run===r)log('本轮选线未完成，继续保留原线路。')}
+  finally{r.nextCheck=Date.now()+60000;r.refreshing=false}
+ }
  if(!busy&&!run&&remember&&source.startsWith('https://')&&nextRefresh&&Date.now()>=nextRefresh){
   schedule()
   try{await doJob({a:'load'})}catch{log('自动更新失败，已保留当前线路')}
@@ -400,7 +554,7 @@ if(require.main===module){
   rl.on('line',line=>{
    if(first){first=false;accept(line);return}
    if(line==='quit')quit()
-   if(line==='stop'){job?.abort();stop().catch(()=>{})}
+   if(line==='stop'){job?.abort();desktop.release();stop().catch(()=>{})}
    if(line==='show')show()
   })
   rl.on('close',()=>{if(first)accept('');if(tray)quit()})
@@ -409,7 +563,7 @@ if(require.main===module){
   origin='http://'+host+':'+server.address().port
   restoring=true
   await recover()
-  if(!initial)await restore()
+  await restore()
   if(input)try{await load(await input,false);console.log('Imported',nodes.length)}catch(e){report=e.safe?e.message:'导入失败';log(report)}
   input=null;restoring=false
   show()
