@@ -50,7 +50,7 @@ nav{flex-shrink:0}main{padding-bottom:102px}#cards{grid-template-columns:repeat(
 <div class="box line"><div class="ring" id="ring"></div><div>本次流量<small id="traffic"></small></div></div></div></div></section>
 <section hidden>
 <div class="bar"><div class="line"><b id="lineCount">可用线路</b><div class="flex">
-<button class="link" onclick="act('test')">测延迟</button><button class="link" onclick="act('physical')">直连筛选</button><button class="blue" id="speedBtn" onclick="act('speed')">测当前下载</button>
+<button class="link" onclick="act('test')">测延迟</button><button class="link" onclick="act('speedAll')">测下载</button><button class="blue" id="speedBtn" onclick="act('testAll')">全都测</button>
 </div></div>
 <p id="report"></p>
 <div class="flex"><input type="search" id="search" placeholder="搜索线路名或 IP" aria-label="搜索线路"><button id="onlyFav" onclick="onlyFav=!onlyFav;drawCards()">☆ 收藏</button>
@@ -69,7 +69,7 @@ nav{flex-shrink:0}main{padding-bottom:102px}#cards{grid-template-columns:repeat(
 </div></div></section>
 <section hidden><div class="stack">
 <div class="box"><div class="line"><b>连接状态</b><button class="link" onclick="page(1)">查看线路 ›</button></div><small id="diag"></small><small id="proxyInfo"></small></div>
-<div class="grid"><button class="box" onclick="act('test')">全部线路测延迟</button><button class="box" onclick="act('speed')">测当前下载 · 最多 4 MiB</button><button class="box" onclick="refresh()">更新订阅</button><button class="box" onclick="page(2)">订阅管理</button></div>
+<div class="grid"><button class="box" onclick="act('test')">测延迟 · 全部线路</button><button class="box" onclick="act('speedAll')">测下载 · 全部线路</button><button class="box" onclick="act('testAll')">全都测 · 全部线路</button><button class="box" onclick="refresh()">更新订阅</button></div>
 <div class="box"><b>运行记录</b><div id="history"></div></div>
 <small id="trayTip"></small></div></section>
 </main><footer><div id="msg" role="status"></div><button id="cancel" hidden onclick="cancelJob()">取消</button><button id="go" class="blue" onclick="connect()"></button></footer>
@@ -98,7 +98,7 @@ function render(d){
  write('traffic','↑ '+fmt(d.up)+'　↓ '+fmt(d.down));el('ring').style.background='conic-gradient(#157cbd '+100*d.down/(d.up+d.down||1)+'%,#8bcedb 0)'
  write('count',d.names.length+' 个节点');let f=d.usage
  write('plan',(f.total!=null&&f.upload!=null&&f.download!=null?'剩余 '+fmt(Math.max(0,f.total-f.upload-f.download))+' / '+fmt(f.total):'订阅未提供流量额度')+(f.expire?' · 到期 '+new Date(f.expire*1000).toLocaleDateString():''))
- write('report',d.busy?d.phase:d.report||'测当前下载每次最多使用 4 MiB，耗时包含建连。直连筛选需要先断开。')
+ write('report',d.busy?d.phase:d.report||'测速请先断开连接。测下载每条最多 2 MiB，可随时取消。')
  write('history',d.logs.join('\n')||'等待导入订阅')
  write('provider',d.names.length?d.provider:'我的订阅')
  write('lastUpdate',d.updated?'上次更新 '+new Date(d.updated).toLocaleString()+' · '+(d.rules?d.rules+' 条分流规则':'本地默认规则'):'')
@@ -136,7 +136,7 @@ function drawCards(d=data){
   s.textContent=i===-1?'优先选择低延迟线路':i===-2?'按顺序选择可用线路':d.protocols[i]+' · '+(d.delays[i]===undefined?'未测延迟':d.delays[i]?d.delays[i]+' ms':'未通过')
   if(d.delays[i]===0)s.className='bad'
   b.append(s)
-  if(d.speeds[i]){let rate=document.createElement('b');rate.className='fast';rate.textContent=(d.speeds[i].mbps/8).toFixed(2)+' MB/s'+(d.speeds[i].partial?' · 部分':'');b.append(rate)}
+  if(d.speeds[i]){let rate=document.createElement('b');rate.className=d.speeds[i].error?'bad':'fast';rate.textContent=d.speeds[i].error?'下载未通过':(d.speeds[i].mbps/8).toFixed(2)+' MB/s'+(d.speeds[i].partial?' · 部分':'');b.append(rate)}
   b.onclick=()=>act('set',{i});wrap.append(b)
   if(i>=0){let f=document.createElement('button'),fav=d.favorites.includes(d.names[i]);f.className='fav'+(fav?' active':'');f.textContent=fav?'★':'☆';f.title=fav?'取消收藏':'收藏线路';f.onclick=()=>act('fav',{i});wrap.append(f)}
   list.append(wrap)
@@ -160,7 +160,7 @@ async function act(a,extra={}){
  else{working=true;notice='';if(data.names)render(data)}
  try{
   let d=await request(a,extra)
-  if(a!=='state'){working=false;if(a==='load'){onlyFav=false;el('search').value='';el('order').value='default';drawn=''}if(a==='test'||a==='physical'){el('order').value='delay';drawn=''}}
+  if(a!=='state'){working=false;if(a==='load'){onlyFav=false;el('search').value='';el('order').value='default';drawn=''}if(a==='test'||a==='testAll'||a==='physical'){el('order').value='delay';drawn=''}if(a==='speedAll'){el('order').value='speed';drawn=''}}
   if(a!=='state'||id>=latest){latest=Math.max(id,latest);render(d)}
   return true
  }catch(e){

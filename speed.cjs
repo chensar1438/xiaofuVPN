@@ -3,8 +3,7 @@
 const { spawn } = require('node:child_process')
 const path = require('node:path')
 const curl = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe')
-const limit = 4 * 1024 * 1024
-const target = 'https://speed.cloudflare.com/__down?bytes=' + limit
+const maxLimit = 4 * 1024 * 1024
 
 function cancelled() {
   const error = new Error('测速已取消。')
@@ -12,9 +11,11 @@ function cancelled() {
   return error
 }
 
-async function measure(port, signal) {
+async function measure(port, signal, limit = maxLimit) {
   if (signal?.aborted) throw cancelled()
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('代理端口无效。')
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) throw new Error('测速流量限制无效。')
+  const target = 'https://speed.cloudflare.com/__down?bytes=' + limit
 
   const args = [
     '-q', '--silent', '--fail', '--noproxy', '', '--proxy', 'http://127.0.0.1:' + port,

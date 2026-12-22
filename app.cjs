@@ -201,9 +201,59 @@ async function runSpeed(){
   log(report)
  }catch(e){assertActive();fail(e.safe?e.message:'下载测试未完成，检查线路或稍后重试。')}finally{if(temp)await stop()}
 }
+async function runBatch(download,includeDelay){
+ if(!nodes.length)fail('请先导入订阅')
+ if(run?.since)fail('批量下载测速前请先断开连接，避免切换正在使用的线路。')
+ report=''
+ if(includeDelay){delays={};speeds={}}
+ else speeds={}
+ const total=nodes.length
+ const maxBytes=2*1024*1024
+ let completed=0,usable=0,fast=0
+ let r
+ try{
+  phase='正在启动测速内核'
+  r=await start('local','global',selected)
+  for(let i=0;i<total;i++){
+   assertActive()
+   if(run!==r)fail('测速内核已停止。')
+   let latency
+   if(includeDelay){
+    phase='正在测延迟 · '+(i+1)+' / '+total
+    latency=delays[i]=await delay(r,'XF'+i)
+   }
+   if(download && (!includeDelay || latency)){
+    assertActive()
+    phase='正在测下载 · '+(i+1)+' / '+total+' · 最多 2 MiB/条'
+    try{
+     await api(r,'/proxies/Route',{name:'XF'+i})
+     assertActive()
+     const result=await measure(r.port,job?.signal,maxBytes)
+     assertActive()
+     speeds[i]=result
+     fast++
+    }catch(e){
+     assertActive()
+     speeds[i]={error:true}
+    }
+   }
+   if(latency)usable++
+   completed++
+  }
+  report=(includeDelay?'延迟 '+usable+' / '+total+' 条可用。':'')+
+   (download?'下载 '+fast+' / '+total+' 条完成，每条最多 2 MiB。':'')
+  log(report)
+ }finally{
+  if(r)await stop()
+  if(job?.signal.aborted)log('测速已取消，保留已完成的结果')
+ }
+}
 async function action(b){
  if(b.a==='stop')return stop()
  if(b.a==='speed')return runSpeed()
+ if(b.a==='test')return runBatch(false,true)
+ if(b.a==='speedAll')return runBatch(true,false)
+ if(b.a==='testAll')return runBatch(true,true)
  if(b.a==='prefs'){
   const keep=!!b.save
   if(keep&&!nodes.length)fail('请先导入订阅')
@@ -254,12 +304,6 @@ async function action(b){
    log(report);await persist()
   }finally{await stop()}
   return
- }
- if(b.a==='test'){
- report='';delays={}
- let temp=!run
- try{let r=run||await start('local','rule',selected)
- let j=0;await Promise.all(Array.from({length:6},async()=>{while(j<nodes.length&&run===r&&!job?.signal.aborted){let i=j++;delays[i]=await delay(r,'XF'+i);phase='延迟测试 · '+Object.keys(delays).length+' / '+nodes.length}}));assertActive();log('延迟测试完成')}finally{if(temp)await stop()}return
  }
  if(b.a!=='connect')return
  try{
