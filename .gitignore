@@ -1,0 +1,10 @@
+.env*
+*.log
+*.db
+*.yaml
+*.yml
+*.zip
+*.key
+*.pem
+worker.js
+_worker.js

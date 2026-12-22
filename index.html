@@ -1,0 +1,97 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><link rel="icon" type="image/x-icon" href="/cat.ico"><link rel="apple-touch-icon" href="/cat.png"><title>小付 VPN</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#f7f9fe 55%,#e7f2ff);font:14px "Microsoft YaHei UI",sans-serif;color:#203047;min-width:610px;height:100vh;display:flex}button,input,textarea{font:inherit}button{cursor:pointer;border:0;background:transparent;color:inherit;border-radius:13px;padding:10px 14px}button:hover{background:#deedff}button:disabled{opacity:.5;cursor:wait}nav{width:86px;background:#dae3ef77;display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}nav button{width:72px;font-size:13px;padding:9px 0}nav svg{width:23px;height:23px;display:block;margin:0 auto 6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav .chosen,.on{color:#006ba8;background:#c5e3ff}main{flex:1;min-width:0;overflow:auto;padding:0 20px 92px}header{height:72px;display:flex;align-items:center;justify-content:space-between;font-size:23px}header span{font-size:13px;color:#667991}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.box,.node{border:1px solid #dce3ee;background:#f0f3f9ed;border-radius:16px;padding:17px;min-width:0;overflow-wrap:anywhere}.line{display:flex;align-items:center;justify-content:space-between;gap:8px}.chart{height:clamp(150px,30vh,240px);position:relative;margin-bottom:14px;overflow:hidden;background:linear-gradient(#f2f5fb,#ebf2fa)}.chart svg{position:absolute;bottom:0;left:0;width:100%;height:75%}small,p{color:#65758e;font-size:12px;line-height:1.7}small{display:block;margin-top:6px}b{font-weight:600}section[hidden]{display:none}footer{position:fixed;bottom:0;left:86px;right:0;display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:#e8f2fdf5;gap:10px}#msg{font-size:13px;overflow-wrap:anywhere}.blue{background:linear-gradient(120deg,#258acc,#0869ac);color:white;box-shadow:0 5px 12px #1263a333;padding:13px 22px;white-space:nowrap}.blue:hover{background:#075991}.switch{width:45px;height:27px;border-radius:20px;background:#d8dfe9;padding:4px;flex-shrink:0}.switch:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:white}.switch.on{background:#0679b6}.switch.on:before{margin-left:auto}label{display:block;padding:9px 0;cursor:pointer}input{accent-color:#0079b3;margin-right:9px}#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.node{text-align:left;min-height:106px;padding:12px}.node.on{background:#d4eaff;border-color:#067ab9}.node small{margin-top:15px}textarea{width:100%;border:1px solid #bbcfe6;border-radius:12px;padding:12px;margin:12px 0;resize:vertical}#history{white-space:pre-wrap;line-height:2;color:#50637d}.link{color:#056ba7}.stack{display:grid;gap:12px}.number{font-size:20px;display:block;margin:8px 0}.ring{border-radius:50%;width:45px;height:45px;background:conic-gradient(#157cbd 50%,#8bcedb 0);display:grid;place-items:center}.ring:after{content:'';width:31px;height:31px;border-radius:50%;background:#f0f3f9}
+
+body{background:#f4f7fb;color:#162f43;font-family:"Microsoft YaHei UI",sans-serif}
+nav{background:#fff;border-right:1px solid #e4ebf2;padding-top:20px;gap:13px}
+nav .chosen,.on{color:#00766e;background:#ddf5ee}
+.brand{width:43px;height:43px;border-radius:15px;background:linear-gradient(135deg,#1aaf99,#005a63);display:grid;place-items:center;margin-bottom:10px;box-shadow:0 6px 18px #008e7925}
+.brand svg{width:31px;height:31px;margin:0;color:#fff}
+main{padding:0 24px 90px}
+header{font-size:21px;font-weight:600;height:70px}
+header span{background:#e7eef4;border-radius:20px;padding:6px 13px;font-weight:400}
+header span.live{background:#d4f4eb;color:#046a61}
+.box,.node{background:white;border-color:#e0e8ee;box-shadow:0 3px 7px #213c5405}
+.chart{color:#fff;background:linear-gradient(110deg,#0b3046,#09616b 65%,#149281);border:0;height:clamp(156px,29vh,235px);padding:20px 23px;border-radius:22px}
+.chart svg.land{width:65%;height:100%;right:0;left:auto;opacity:.82}
+.chart .line,.hero{position:relative;z-index:1}
+.hero{margin-top:15px;max-width:68%}.hero b{display:block;font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hero small{color:#c6eee9}
+.chart svg.graph{height:28%}
+#speed{background:#073f53c9;padding:4px 9px;border-radius:10px;font-size:12px;color:#e7fffc;font-variant-numeric:tabular-nums}
+footer{background:#fff;border-top:1px solid #e2e9ed;padding:13px 24px}
+.blue,.blue:hover{background:#007e73;box-shadow:0 5px 13px #00766a26;font-weight:600}
+#go{min-width:145px}.switch.on{background:#00897b}.link,a{color:#007a72}input{accent-color:#00897b}
+.node.on{background:#e1f7f0;border-color:#008679}button:hover{background:#e6f4f1}
+.ring:after{background:white}#msg{color:#496076}
+@media(max-height:620px){header{height:56px}.chart{height:144px}.box:not(.chart){padding:12px}label{padding:6px 0}}
+</style>
+<nav><img src="/cat.png" width="50" height="50" alt="小付 VPN" style="margin-bottom:6px"><div id="rail" style="display:grid;gap:10px"></div></nav><main>
+<header><div id="title"></div><span id="status"></span></header>
+<section><div class="box chart"><div class="line"><b>小付 VPN　 /　 实时网速</b><span id="speed"></span></div>
+<svg class="land" viewBox="0 0 420 210" preserveAspectRatio="xMaxYMax slice"><defs><linearGradient id="mount" x2="0" y2="1"><stop stop-color="#a1f2d3" stop-opacity=".82"/><stop offset="1" stop-color="#289391" stop-opacity=".05"/></linearGradient></defs><circle cx="318" cy="89" r="42" fill="#e4f9cf"/><circle cx="318" cy="89" r="52" fill="none" stroke="#ddffeb" opacity=".28"/><path fill="url(#mount)" d="M0 190L86 133 108 142 201 65 279 134 344 94 420 130V210H0"/><path fill="#bbf4df" d="M159 100L201 65 239 99 211 86 204 93 194 84Z"/><path fill="#14686b" d="M0 210L103 158 150 166 241 112 309 150 420 80V210Z"/><path fill="#0c4855" d="M0 210L176 188 278 151 340 163 420 119V210Z"/><path d="M114 71q6-4 12 1 5-8 12-7M143 50q5-3 9 1 4-6 10-5" stroke="#cef5eb" stroke-width="2" fill="none"/></svg>
+<div class="hero"><b id="hero"></b><small id="tip"></small></div>
+<svg class="graph" viewBox="0 0 600 120" preserveAspectRatio="none"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#248ece" stop-opacity=".38"/><stop offset="1" stop-color="#248ece" stop-opacity=".04"/></linearGradient></defs><path id="area" fill="url(#fill)"/><path id="wave" fill="none" stroke="#72edd3" stroke-width="2.2"/></svg></div>
+<div class="grid"><div class="box line"><div>日常上网<small>系统代理 · 浏览器等应用</small></div><button aria-label="系统代理" id="system" class="switch" onclick="toggleKind('system')"></button></div>
+<div class="box line"><div>整机接管<small>TUN · 需管理员权限</small></div><button aria-label="虚拟网卡" id="tun" class="switch" onclick="toggleKind('tun')"></button></div>
+<div class="box">哪些流量走代理<div id="modes"></div><small id="rule"></small></div>
+<div class="stack"><div class="box">当前线路 <button style="padding:0" class="link" onclick="page(1)">换线路 ›</button><small id="now"></small></div>
+<div class="box line"><div class="ring" id="ring"></div><div>本次流量<small id="traffic"></small></div></div></div></div></section>
+<section hidden><div class="line"><b>可用线路</b><div><button class="link" onclick="refresh()">更新订阅</button><button class="link" onclick="act('test')">延迟测试</button><button class="blue" onclick="act('physical')">直连筛选</button></div></div><p id="report" style="color:#086c65"></p><div id="cards"></div><p id="hint"></p></section>
+<section hidden><div class="stack"><div class="box"><div class="line"><b>我的订阅</b><a href="https://123.xiaofubaobao.ccwu.cc/admin" target="_blank" rel="noreferrer" class="link">管理后台 ↗</a></div><span class="number" id="count"></span><small id="plan"></small></div>
+<div class="box"><b>导入订阅</b><button class="link" onclick="el('file').click()">选择文件</button><input hidden type="file" id="file" accept=".txt,.yaml,.yml,.json,.conf"><small>支持新后台自适应订阅、VLESS WS / TCP、Base64 或 Clash YAML。关闭程序后清除内存中的订阅。</small><textarea id="source" rows="5" spellcheck="false" autocomplete="off" placeholder="粘贴订阅链接或节点内容"></textarea><div id="reason" role="alert" style="color:#b03b22;margin-bottom:8px"></div><div class="line"><button onclick="act('clear');el('source').value=''">清空节点</button><button class="blue" onclick="importNow()">导入并选节点</button></div></div></div></section>
+<section hidden><div class="grid"><button class="box" onclick="act('test')">网络诊断 · 延迟测试</button><button class="box" onclick="refresh()">更新订阅</button><button class="box" onclick="page(0)">网络与出站设置</button><button class="box" onclick="page(2)">订阅管理</button></div><p>先检测 Google 204，失败时改用 Cloudflare。连接前请关闭其他代理客户端的 TUN 和系统代理。两个开关都关闭时仅提供本地代理端口。</p><div class="box"><b>运行记录</b><div id="history"></div></div></section>
+</main><footer><div id="msg"></div><button id="go" class="blue" onclick="connect()"></button></footer>
+<script>
+const el=id=>document.getElementById(id),key=location.hash.slice(1)||sessionStorage.xf;sessionStorage.xf=key;history.replaceState(null,'','/')
+let data={},tab=0,prev,working=false,notice='',series=Array(61).fill(0)
+let titles=['首页','线路','订阅','工具']
+let icons=['M3 13a9 9 0 1 1 18 0v5H3z M12 14l5-6 M6 14h1','M4 4h16v6H4z M4 14h16v6H4z M7 7h1 M7 17h1','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0','M14 5l5 5 3-3-5-5z M16 8L4 20 M3 3l6 6 M14 14l6 6']
+titles.forEach((t,i)=>{let b=document.createElement('button');b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+t;b.onclick=()=>page(i);el('rail').append(b)})
+function page(i){tab=i;el('title').textContent=titles[i];document.querySelectorAll('section').forEach((s,j)=>{s.hidden=i!==j;el('rail').children[j].className=i===j?'chosen':''});document.querySelector('main').scrollTop=0}
+page(0)
+let desc={rule:'局域网 IPv4 和 .cn 直连，其余走节点',global:'全部代理请求走所选节点',direct:'全部直连，不经过节点'}
+for(let [i,m] of ['rule','global','direct'].entries()){let l=document.createElement('label');l.innerHTML='<input type=radio name=mode id="'+m+'">'+['按规则分流','全部走代理','全部直连'][i];l.firstChild.onchange=()=>act('set',{mode:m});el('modes').append(l)}
+function fmt(v){let i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+['B','KB','MB','GB','TB'][i]}
+function write(id,s){el(id).textContent=s}
+function chosen(d){return d.selected===-1?'自动选择':d.selected===-2?'故障转移':d.names[d.selected]||'尚未导入'}
+function render(d){
+ let now=Date.now(),live=!!d.since,dt=prev&&live&&prev.since===d.since?(now-prev.t)/1000:0
+ if(!dt)series.fill(0)
+ let u=dt?Math.max(0,(d.up-prev.up)/dt):0,v=dt?Math.max(0,(d.down-prev.down)/dt):0
+ if(!dt||dt>.65){prev={...d,t:now};series.shift();series.push(u+v);let peak=Math.max(1024,...series),p=series.map((n,i)=>(i?'L':'M')+i*10+' '+(116-110*n/peak)).join(' ');el('wave').setAttribute('d',p);el('area').setAttribute('d',p+' L600 120 H0Z');write('speed','↑ '+fmt(u)+'/s　 ↓ '+fmt(v)+'/s')}
+ el('status').className=live?'live':'';write('hero',d.phase||(live?(d.mode==='direct'?'直连运行中':chosen(d)):d.names.length?'准备连接':'添加你的第一条线路'));write('tip',live?(d.kind==='local'?'仅开放本地端口，系统网络未改变':desc[d.mode]):d.names.length?'已选 · '+chosen(d):'从管理后台复制订阅，粘贴后就能选线路');write('status',live?'● 运行中 · '+({tun:'TUN',system:'系统代理',local:'本地端口'})[d.kind]:d.phase||'○ 未连接')
+ for(let k of ['system','tun'])el(k).className='switch'+(d.kind===k?' on':'')
+ el(d.mode).checked=true;write('rule',desc[d.mode])
+ write('now',(d.mode==='direct'?'直连':chosen(d))+(live?' · 127.0.0.1:'+d.port:'')+(live&&d.selected<0&&d.current&&d.mode!=='direct'?' · '+d.current:''))
+ write('traffic','↑ '+fmt(d.up)+'　↓ '+fmt(d.down));el('ring').style.background='conic-gradient(#157cbd '+100*d.down/(d.up+d.down||1)+'%,#8bcedb 0)'
+ write('count',d.names.length+' 个节点');let f=d.usage
+ write('plan',(f.total!=null&&f.upload!=null&&f.download!=null?'剩余 '+fmt(Math.max(0,f.total-f.upload-f.download))+' / '+fmt(f.total):'订阅未提供流量额度')+(f.expire?' · 到期 '+new Date(f.expire*1000).toLocaleDateString():''))
+ write('report',d.report||'直连筛选会用物理网卡测试线路，不改变系统代理。');write('history',d.logs.join('\n')||'等待导入订阅')
+ if(JSON.stringify([d.names,d.delays,d.selected])!==JSON.stringify([data.names,data.delays,data.selected])){
+ el('cards').replaceChildren()
+ if(d.names.length)for(let i of [-1,-2,...Array.from(d.names.keys()).sort((a,b)=>(d.delays[a]||Infinity)-(d.delays[b]||Infinity))]){let b=document.createElement('button');b.className='node'+(i===d.selected?' on':'');b.textContent=chosen({...d,selected:i});let s=document.createElement('small');s.textContent=i===-1?'优先选延迟低的线路':i===-2?'断线时按顺序切换':'VLESS · '+(d.delays[i]===undefined?'未测试':d.delays[i]?d.delays[i]+' ms':'未通过');b.append(s);b.onclick=()=>act('set',{i});el('cards').append(b)}
+ write('hint',d.names.length?'选中卡片后点击右下角连接。切换节点前请先断开。':'请在订阅页导入订阅。')
+ }
+ let secs=Math.max(0,Math.floor((now-d.since)/1000))
+ write('go',live?'Ⅱ　断开　'+[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(x=>String(x).padStart(2,'0')).join(':'):d.names.length?'▶　连接':'＋　导入订阅')
+ el('go').disabled=working||d.busy
+ write('msg',notice||(working||d.busy?d.phase||'处理中…':live?'更换线路或模式前，请先断开':d.names.length?(d.kind==='local'?'仅本地端口 · ':'')+chosen(d):'从订阅页开始，导入自己的节点'))
+ data=d
+}
+async function act(a,extra={}){
+ if(a!=='state'){if(working)return;working=true;notice='';if(data.names)render(data)}
+ try{let r=await fetch('/api',{method:'POST',headers:{'X-Key':key},body:JSON.stringify({a,...extra})});if(!r.ok)throw Error('窗口会话已失效，请关闭旧窗口并重开小付 VPN');let d=await r.json()
+ if(d.error)throw Error(d.error)
+ if(a!=='state')working=false
+ render(d);return true
+ }catch(e){notice=e instanceof TypeError?'无法连接本机客户端，请重新打开小付 VPN。':e.message;if(a==='load')write('reason',notice);write('msg',notice);if(data.names)render(data);return false}
+ finally{if(a!=='state'){working=false;el('go').disabled=false}}
+}
+function toggleKind(k){act('set',{kind:data.kind===k?'local':k})}
+function refresh(){if(data.refresh)act('load');else page(2)}
+el('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';if(f.size>2000000)return write('reason','文件超过 2 MB');try{el('source').value=await f.text();await importNow()}catch{write('reason','读取文件失败')}}
+async function importNow(){write('reason','');if(!el('source').value.trim())return write('reason','请先粘贴订阅，或点选择文件。');if(await act('load',{s:el('source').value})){el('source').value='';page(1)}}
+function connect(){if(!data.names?.length)return page(2);act(data.since?'stop':'connect')}
+window.addEventListener('pagehide',()=>fetch('/api',{method:'POST',keepalive:true,headers:{'X-Key':key},body:JSON.stringify({a:'close'})}).catch(()=>{}));act('state').then(()=>{if(data.names?.length&&!data.since)page(1)});setInterval(()=>act('state'),1200)
+</script></html>
+
