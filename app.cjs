@@ -10,6 +10,9 @@ let rules=[],updated=0,remember=false,speeds={},favorites=[],job,quitting,shutdo
 const home=path.join(process.env.LOCALAPPDATA,'XiaoFuVPN'),exe=path.join(__dirname,'mihomo.exe')
 fs.mkdirSync(home,{recursive:true})
 let report='',phase='',nodes=[],source='',usage={},selected=0,mode='rule',kind='system',run,busy=false,last=Date.now(),origin,logs=[],delays={}
+const health=require('./health.cjs'),traffic=require('./traffic.cjs')
+let lastRanking=0,windowClosedAt=0,economy=true,bypass=[]
+const updates=require('./updates.cjs').create(home)
 const results=new Map()
 function log(s){logs.unshift(new Date().toLocaleTimeString()+'  '+s);logs.length=Math.min(12,logs.length)}
 function fail(s){throw Object.assign(Error(s),{safe:true})}
@@ -35,15 +38,17 @@ function profileName(s){
  return domain
 }
 function currentRecord(){
- return {id:profileId,name:activeProfile,nodes,usage,source,rules,updated,selected,mode,kind,favorites,refreshHours,skipped,truncated,remember}
+ return {economy,bypass,id:profileId,name:activeProfile,nodes,usage,source,rules,updated,selected,mode,kind,favorites,refreshHours,skipped,truncated,remember}
 }
 function schedule(){nextRefresh=remember&&source.startsWith('https://')&&refreshHours?Date.now()+3600000*refreshHours:0}
 function useProfile(p={}){
+ lastRanking=0
  if(profileId&&profileId!==p.id&&profiles.some(item=>item.id===profileId)){
   results.set(profileId,{delays,speeds,samplesByNode})
  }
  nodes=p.nodes||[];usage=p.usage||{};source=p.source||'';rules=p.rules||[];updated=p.updated||0
  skipped=p.skipped||0;truncated=p.truncated||0;profileId=p.id||'';activeProfile=p.name||'我的订阅'
+ economy=p.economy!==false;bypass=traffic.cleanList(p.bypass)
  remember=!!p.remember;selected=p.selected??0;mode=p.mode||'rule';kind=p.kind||'system'
  favorites=p.favorites||[];refreshHours=p.refreshHours||0
  const prior=results.get(profileId)
@@ -98,7 +103,7 @@ async function load(s,save=remember){
  assertActive()
  const fav=(previous?.favorites||[]).filter(x=>p.nodes.some(n=>n.label===x))
  const keep=save||!!previous?.remember
- const next={...p,id,name:profileName(p.source),selected:idx,mode:previous?.mode||mode,kind:previous?.kind||kind,
+ const next={...p,economy:previous?.economy!==false,bypass:traffic.cleanList(previous?.bypass),id,name:profileName(p.source),selected:idx,mode:previous?.mode||mode,kind:previous?.kind||kind,
   favorites:fav,refreshHours:keep?previous?.refreshHours||0:0,remember:keep}
  const records=upsert(next)
  if(keep)await saveRecords(records,id)
@@ -109,8 +114,10 @@ async function load(s,save=remember){
 function port(){return new Promise((ok,no)=>{let s=net.createServer().on('error',no).listen(0,host,()=>{let p=s.address().port;s.close(()=>ok(p))})})}
 function config(r,k,m,i,items=nodes,profileRules=rules){
  let names=items.map(x=>x.n.name),choice=i===-1?'Auto':i===-2?'Fallback':names[i]
- let localRules=['IP-CIDR,127.0.0.0/8,DIRECT,no-resolve','IP-CIDR,10.0.0.0/8,DIRECT,no-resolve','IP-CIDR,192.168.0.0/16,DIRECT,no-resolve','IP-CIDR,172.16.0.0/12,DIRECT,no-resolve','DOMAIN-SUFFIX,cn,DIRECT','MATCH,Route']
- return {'mixed-port':r.port,'bind-address':host,'allow-lan':false,'external-controller':host+':'+r.ctl,secret:r.secret,mode:m,'log-level':'warning',proxies:items.map(x=>x.n),'proxy-groups':[{name:'Route',type:'select',proxies:[choice,...['Auto','Fallback',...names].filter(v=>v!==choice)]},{name:'Auto',type:'select',proxies:names},{name:'Fallback',type:'fallback',url:target,interval:30,timeout:4000,lazy:true,proxies:names}],rules:profileRules?.length?profileRules:localRules,'geodata-mode':true,profile:{'store-selected':false},...(k==='tun'?{tun:{enable:true,device:'Mihomo',stack:'mixed','auto-route':true,'auto-detect-interface':true,'dns-hijack':['any:53']},dns:{enable:true,'enhanced-mode':'fake-ip',nameserver:['223.5.5.5','1.1.1.1']}}:{})}
+ let localRules=['IP-CIDR,127.0.0.0/8,DIRECT,no-resolve','IP-CIDR,10.0.0.0/8,DIRECT,no-resolve','IP-CIDR,192.168.0.0/16,DIRECT,no-resolve','IP-CIDR,172.16.0.0/12,DIRECT,no-resolve','DOMAIN-SUFFIX,cn,DIRECT','GEOSITE,cn,DIRECT','GEOIP,CN,DIRECT,no-resolve','MATCH,Route']
+ const baseRules=profileRules?.length?profileRules:localRules
+ const directApps=items===nodes?bypass:[]
+ return {'find-process-mode':'always','mixed-port':r.port,'bind-address':host,'allow-lan':false,'external-controller':host+':'+r.ctl,secret:r.secret,mode:m,'log-level':'warning',proxies:items.map(x=>x.n),'proxy-groups':[{name:'Route',type:'select',proxies:[choice,...['Auto','Fallback',...names].filter(v=>v!==choice)]},{name:'Auto',type:'select',proxies:names},{name:'Fallback',type:'select',proxies:names}],rules:traffic.routeRules(baseRules,directApps),'geodata-mode':true,profile:{'store-selected':false},...(k==='tun'?{tun:{enable:true,device:'Mihomo',stack:'mixed','auto-route':true,'auto-detect-interface':true,'dns-hijack':['any:53']},dns:{enable:true,'enhanced-mode':'fake-ip',nameserver:['223.5.5.5','1.1.1.1']}}:{})}
 }
 
 async function api(r,url,body,signal=job?.signal){
@@ -153,6 +160,7 @@ async function start(k,m,i,nic,preflight=false,testing=null,verifiedAuto){
  assertActive()
  let r={life:new AbortController(),port:await port(),ctl:await port(),secret:token()}
  assertActive()
+ r.appliedBypass=[...bypass]
  const cfg=config(r,k,m,i)
  if(testing){r.lanes=await batch.isolate(cfg,testing.download);assertActive()}
  if(nic)cfg['interface-name']=nic
@@ -166,16 +174,13 @@ async function start(k,m,i,nic,preflight=false,testing=null,verifiedAuto){
  let core=r.core=r.elevated?await desktop.take(job?.signal):cp.spawn(exe,['-d',home,'-f','-'],{windowsHide:true})
  run=r
  core.on('error',()=>log('无法打开 mihomo.exe'));core.stdin.on('error',()=>{})
- for(let s of [core.stdout,core.stderr])s.on('data',d=>{connection.observe(r,d);if(/level=(error|fatal)/i.test(d.toString())&&/tun listener|start tun|tun device/i.test(d.toString()))r.tunError=true;if(/level=(error|fatal)/i.test(d.toString()))log('内核报告错误，请检查节点配置和运行权限')})
+ for(let s of [core.stdout,core.stderr])s.on('data',d=>{connection.observe(r,d);if(economy&&selected<0&&mode!=='direct')health.observe(r,d);if(/level=(error|fatal)/i.test(d.toString())&&/tun listener|start tun|tun device/i.test(d.toString()))r.tunError=true;if(/level=(error|fatal)/i.test(d.toString()))log('内核报告错误，请检查节点配置和运行权限')})
  if(r.elevated)core.stdin.write(JSON.stringify(cfg)+'\n');else core.stdin.end(JSON.stringify(cfg))
  core.on('exit',()=>{if(run===r){log('内核意外停止');stop().catch(()=>{})}})
  for(let j=0;j<65;j++){assertActive();try{r.version=(await api(r,'/version')).version;break}catch{if(core.exitCode!==null)break;await wait(100)}}
  assertActive();if(!r.version)fail('内核启动失败，请检查配置或 TUN 权限')
  if(m==='global')await api(r,'/proxies/GLOBAL',{name:'Route'})
- if(i===-1&&Number.isInteger(verifiedAuto)&&m!=='direct'){
-  await api(r,'/proxies/Auto',{name:'XF'+verifiedAuto})
-  r.autoIndex=verifiedAuto;r.nextCheck=Date.now()+60000
- }else if(preflight&&m!=='direct')await prepareGroup(r,i)
+ if(preflight&&m!=='direct')await prepareGroup(r,i,verifiedAuto)
  return r
 }
 async function guard(r,sys){
@@ -214,8 +219,8 @@ function checkNetwork(k){
 }
 
 
-async function measureQuality(r,signal,progress){
- const all=nodes.map((_,i)=>i),stats={}
+async function measureQuality(r,signal,progress,all=nodes.map((_,i)=>i)){
+ const stats={}
  if(signal)require('node:events').setMaxListeners(nodes.length+20,signal)
  let done=0
  function check(){if(run!==r||signal?.aborted||quitting)fail('操作已取消')}
@@ -237,30 +242,96 @@ async function measureQuality(r,signal,progress){
  })
  return stats
 }
-async function chooseAuto(r,background=false){
- const signal=background?r.life.signal:job?.signal
- const stats=await measureQuality(r,signal,background?null:(done,total)=>{phase='综合选线 · 已检测 '+done+' / '+total+' 次'})
- if(run!==r||signal?.aborted||background&&(busy||selected!==-1||mode==='direct'))return
- const previous=r.autoIndex??-1
- const winner=quality.best(stats,speeds,previous)
- samplesByNode=stats;delays=Object.fromEntries(Object.entries(stats).map(([i,q])=>[i,q.median]))
- if(winner<0)fail('三次检测均未找到可用线路，请检查网络或更换订阅。')
- await api(r,'/proxies/Auto',{name:'XF'+winner})
- r.autoIndex=winner;r.nextCheck=Date.now()+60000
- if(previous!==winner)log('自动选择 · '+label(winner)+' · 中位数 '+delays[winner]+' ms')
-}
-async function prepareGroup(r,index){
+async function prepareGroup(r,index,previous){
  if(index>=0)return
- if(index===-1)return chooseAuto(r)
- phase='故障转移 · 正在检查可用线路'
- let measured
- try{measured=await api(r,'/group/Fallback/delay?timeout=4000&url='+encodeURIComponent(target))}
- catch{assertActive();fail('故障转移未找到可用线路，请检查网络。')}
- assertActive()
- const group=await api(r,'/proxies/Fallback')
- const idx=nodes.findIndex(x=>x.n.name===group.now)
- if(idx<0||!(measured[group.now]>0))fail('所选分组暂时没有可用线路。')
- log('故障转移 · '+label(idx)+' · '+measured[group.now]+' ms')
+ const auto=index===-1,group=choiceFor(index)
+ const key=auto?'autoIndex':'fallbackIndex'
+ const period=auto?health.autoPeriod:health.fallbackPeriod
+ const controller=new AbortController()
+ function probeSignal(){return AbortSignal.any([controller.signal,r.life.signal,...(!background&&job?[job.signal]:[])])}
+ let background=false,signal=probeSignal()
+ function check(){
+  if(run!==r||signal.aborted||quitting||background&&(busy||selected!==index||mode==='direct'))fail('选线已取消。')
+ }
+ async function probe(i,backup=false){
+  check()
+  const url=backup?'https://cp.cloudflare.com/generate_204':target
+  try{
+   const result=await api(r,'/proxies/XF'+i+'/delay?timeout=3600&url='+encodeURIComponent(url),undefined,signal)
+   check()
+   return Number(result.delay)||0
+  }catch{check();return 0}
+ }
+ async function rank(indices,current){
+  // Sample each candidate once and spend the other two probes on the short list.
+  if(economy&&indices.length>3){
+   require('node:events').setMaxListeners(nodes.length+16,signal)
+   const once=await Promise.all(indices.map(async i=>[i,await probe(i)]))
+   check()
+   samplesByNode={};delays={}
+   for(const [i,ms] of once){
+    samplesByNode[i]=quality.summarize([ms]);delays[i]=ms
+   }
+   const finalists=once.filter(([,t])=>t>0).sort((a,b)=>a[1]-b[1]).slice(0,3)
+   if(!finalists.length)return -1
+   await Promise.all(finalists.map(async ([i,first])=>{
+    const times=[first]
+    for(let j=0;j<2;j++){
+     await wait(100);times.push(await probe(i))
+    }
+    check()
+    const q=quality.summarize(times)
+    samplesByNode[i]=q;delays[i]=q.median
+   }))
+   const ranked=Object.fromEntries(finalists.map(([i])=>[i,samplesByNode[i]]))
+   const best=quality.best(ranked,speeds,current)
+   if(indices.length===nodes.length&&best>=0)lastRanking=Date.now()
+   return best
+  }
+  if(!indices.length)return -1
+  const fresh=await measureQuality(r,signal,background?null:(done,total)=>{phase='综合选线 · 已检测 '+done+' / '+total+' 次'},indices)
+  check()
+  const winner=quality.best(fresh,speeds,current)
+  Object.assign(samplesByNode,fresh)
+  for(const [i,q] of Object.entries(fresh))delays[i]=q.median
+  if(indices.length===nodes.length)lastRanking=Date.now()
+  return winner
+ }
+ async function apply(i){
+  check()
+  await api(r,'/proxies/'+group,{name:'XF'+i})
+  r.snapshot=null
+  r.activeName='XF'+i;r[key]=i
+  log(label(index)+' · '+label(i))
+ }
+ const manager=health.create({count:nodes.length,probe,rank,apply})
+ if(!r.monitors)r.monitors={}
+ if(Number.isInteger(previous)&&nodes[previous]){
+  await apply(previous)
+  manager.accept(previous)
+ }else{
+  phase=auto?'综合选线 · 正在查找可用线路':'故障转移 · 正在按顺序检查'
+  const cached=auto&&Date.now()-lastRanking<health.freshness?quality.best(Object.fromEntries(Object.entries(samplesByNode).filter(([,q])=>q.total===3)),speeds,r[key]??-1):-1
+  if(await manager.initial(auto,cached)<0)fail('未找到可用线路，请检查网络或更新订阅。')
+ }
+ r.monitors[index]?.controller.abort()
+ r.monitors[index]={controller,period,async refresh(){
+  background=true;signal=AbortSignal.any([probeSignal(),r.checkCancel.signal])
+  return manager.refresh(auto,economy)
+ }}
+ r.nextCheck=Date.now()+period;health.reset(r)
+}
+async function refreshGroup(r,index){
+ const monitor=r.monitors?.[index]
+ if(!monitor||r.refreshing||!health.due(r,economy))return
+ r.refreshing=true;r.checkCancel=new AbortController()
+ try{
+  const next=await monitor.refresh()
+  if(next<0)log('本轮未找到可用替补，下次出现连接错误时再检查。')
+  health.reset(r)
+ }
+ catch{if(run===r&&!busy)log('本轮线路检查未完成，稍后重试。')}
+ finally{r.cooldown=Date.now()+60000;r.nextCheck=Date.now()+monitor.period;r.refreshing=false;r.checkCancel=null}
 }
 async function liveSet(b){
  const r=run,old=selected,oldMode=mode
@@ -284,7 +355,8 @@ async function liveSet(b){
   if(e.safe)throw e
   fail('新线路验证失败，已恢复原选择。')
  }
- selected=i;mode=m;verified=m==='direct'?0:Date.now();log('已切换，现有应用长连接可能需重新打开。');await persist()
+ if(i!==old||m!==oldMode){r.problemAt=0;r.lastGood=0}
+ r.snapshot=null;selected=i;mode=m;verified=m==='direct'?0:Date.now();log('已切换，现有应用长连接可能需重新打开。');await persist()
 }
 async function runSpeed(){
  if(!nodes.length)fail('请先导入订阅')
@@ -293,18 +365,19 @@ async function runSpeed(){
  report=''
  try{
   phase='正在测下载速度'
-  const r=run||await start('local','global',selected)
+  const r=run||await start('local','global',selected,undefined,true)
   assertActive()
   let i=selected
   if(i<0){const p=(await api(r,'/proxies')).proxies;const n=p[p.Route.now]?.now;if(/^XF\d+$/.test(n))i=Number(n.slice(2))}
-  const v=await measure(r.port,job?.signal)
+  const v=await measure(r.port,job?.signal,256*1024)
   assertActive()
   speeds[i]=v
   report=label(i)+' · 平均 '+v.mbps.toFixed(2)+' Mbps · '+(v.mbps/8).toFixed(2)+' MB/s'+(v.partial?'（部分样本）':'')+' · '+v.seconds.toFixed(1)+' 秒'
   log(report)
  }catch(e){assertActive();fail(e.safe?e.message:'下载测试未完成，检查线路或稍后重试。')}finally{if(temp)await stop()}
 }
-async function runBatch(download,includeDelay,width){
+async function runBatch(download,includeDelay,width,requested){
+ const size=[65536,262144,2097152].includes(+requested)?+requested:65536
  if(!nodes.length)fail('请先导入订阅')
  if(run?.since)fail('请先断开连接，再批量测速。')
  const total=nodes.length,all=nodes.map((_,i)=>i)
@@ -312,7 +385,7 @@ async function runBatch(download,includeDelay,width){
  const signal=job.signal
  require('node:events').setMaxListeners(total+20,signal)
  report=''
- if(includeDelay){delays={};samplesByNode={}}
+ if(includeDelay){lastRanking=0;delays={};samplesByNode={}}
  if(download)speeds={}
  let done=0,usable=0,fast=0,r
  function check(){
@@ -333,6 +406,7 @@ async function runBatch(download,includeDelay,width){
    })
   }
   check()
+  if(includeDelay)lastRanking=Date.now()
   const candidates=includeDelay?all.filter(i=>delays[i]>0):all
   const concurrent=Math.min(limit,candidates.length)
   if(download&&concurrent){
@@ -342,7 +416,7 @@ async function runBatch(download,includeDelay,width){
    await batch.pool(candidates,concurrent,async i=>{
     check()
     let result
-    try{result=await batch.download(r.lanes[i],signal)}catch{result={error:true}}
+    try{result=await batch.download(r.lanes[i],signal,size)}catch{result={error:true}}
     check()
     speeds[i]=result
     if(!result.error)fast++
@@ -350,7 +424,7 @@ async function runBatch(download,includeDelay,width){
    })
   }
   report=(includeDelay?'延迟 '+usable+' / '+total+' 条通过。':'')+
-   (download&&concurrent?'下载 '+fast+' / '+candidates.length+' 条完成。'+(concurrent>1?'并发共享带宽，结果仅供比较。':''):'')+
+   (download&&concurrent?'下载 '+fast+' / '+candidates.length+' 条完成。样本共 '+(Object.values(speeds).reduce((sum,v)=>sum+(v.bytes||0),0)/1048576).toFixed(2)+' MiB。'+(concurrent>1?'并发共享带宽，结果仅供比较。':''):'')+
    (download&&includeDelay&&usable<total?'跳过 '+(total-usable)+' 条未通过线路。':'')
   if((includeDelay?!usable:!fast)&&r.errors.size)report+=' '+connection.reason(r)
   log(report)
@@ -363,8 +437,37 @@ async function action(b){
  if(b.a==='stop'){desktop.release();return stop()}
  if(b.a==='speed')return runSpeed()
  if(b.a==='test')return runBatch(false,true)
- if(b.a==='speedAll')return runBatch(true,false,b.width)
- if(b.a==='testAll')return runBatch(true,true,b.width)
+ if(b.a==='speedAll')return runBatch(true,false,b.width,b.bytes)
+ if(b.a==='testAll')return runBatch(true,true,b.width,b.bytes)
+ if(b.a==='economy'){
+  if(!profileId)fail('请先添加订阅。')
+  if(run?.refreshing){
+   run.checkCancel?.abort()
+   await run.refreshTask?.catch(()=>{})
+  }
+  const next=b.enabled===true
+  const records=upsert({...currentRecord(),economy:next})
+  if(remember)await saveRecords(records,profileId)
+  profiles=records;economy=next
+  if(run){
+   health.reset(run)
+   run.nextCheck=Date.now()+(run.monitors?.[selected]?.period||health.autoPeriod)
+  }
+  log(next?'已开启省流选线，连接正常时不发检测请求。':'已恢复定时检查线路。')
+  return
+ }
+ if(b.a==='appRoute'){
+  if(!profileId)fail('请先添加订阅。')
+  if(typeof b.app!=='string'||!traffic.validApp(b.app))fail('请输入应用的进程名，例如 steam.exe。')
+  const name=b.app.toLowerCase()
+  if(b.direct&&bypass.length>=50&&!bypass.includes(name))fail('最多可保存 50 个应用。')
+  const next=b.direct?traffic.cleanList([...bypass,name]):bypass.filter(x=>x!==name)
+  const records=upsert({...currentRecord(),bypass:next})
+  if(remember)await saveRecords(records,profileId)
+  profiles=records;bypass=next
+  log(name+(b.direct?' 已加入直连列表':' 已移出直连列表')+(run?.since?'，重连后生效。':'。'))
+  return
+ }
  if(b.a==='prefs'){
   if(!profileId)fail('请先导入订阅')
   const keep=!!b.save
@@ -380,6 +483,12 @@ async function action(b){
   return persist()
  }
  if(run?.since&&b.a==='set'){
+  if(run.refreshing){
+   const active=run
+   active.checkCancel?.abort()
+   await active.refreshTask?.catch(()=>{})
+   assertActive();if(active!==run)fail('连接已断开。')
+  }
   if(b.kind==='tun'&&kind!=='tun'&&b.reconnect){
    phase='请在 Windows 授权窗口中确认'
    await desktop.authorize(job?.signal)
@@ -422,6 +531,7 @@ async function action(b){
  if(b.a==='set')return persist()
  if(!nodes.length)fail('请先在订阅页导入订阅')
  if(b.a==='physical'){
+  lastRanking=0
   phase='正在识别物理网卡'
   let info=cp.spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-NetAdapter -Physical | Where-Object Status -eq Up | Select-Object -ExpandProperty Name"],{windowsHide:true,encoding:'utf8',timeout:12000})
   let names=(info.stdout||'').trim().split(/\r?\n/).filter(n=>require('os').networkInterfaces()[n]?.some(x=>x.family==='IPv4'))
@@ -456,7 +566,7 @@ async function action(b){
  phase='正在启动内核';let r=await start('local',mode,selected,undefined,true)
  phase='正在验证 HTTPS 转发';if(mode!=='direct'&&!await verifyProxy(r))fail(connection.reason(r)+(kind==='system'?' 未开启系统代理。':kind==='tun'?' 未开启虚拟网卡。':''))
  if(kind==='tun'){
-  const verifiedAuto=r.autoIndex
+  const verifiedAuto=selected===-2?r.fallbackIndex:r.autoIndex
   await stop()
   checkNetwork(kind)
   phase='正在启用虚拟网卡'
@@ -475,12 +585,27 @@ async function action(b){
  }catch(e){await stop();throw e}
 }
 
+function readStats(r){
+ if(r.reading)return r.reading
+ if(r.snapshot&&Date.now()-r.snapshot.at<900)return Promise.resolve(r.snapshot.data)
+ const at=Date.now()
+ r.reading=Promise.all([api(r,'/connections'),api(r,'/proxies/Route')]).then(([v,group])=>{
+  const current=group.now==='Auto'?'XF'+r.autoIndex:group.now==='Fallback'?'XF'+r.fallbackIndex:group.now
+  const data={uploadTotal:v.uploadTotal,downloadTotal:v.downloadTotal,traffic:traffic.track(r,v),node:current}
+  if(run===r)r.snapshot={at,data}
+  return data
+ }).finally(()=>{r.reading=null})
+ return r.reading
+}
 async function state(){
  let r=run,stats={},current='',unreachable=false
- if(r?.since)try{stats=await api(r,'/connections');let p=(await api(r,'/proxies')).proxies;current=p[p.Route.now]?.now||p.Route.now}catch{unreachable=true}
+ if(r?.since)try{
+  stats=await readStats(r)
+  current=stats.node||''
+ }catch{unreachable=true;stats=r.snapshot?.data||{}}
  if(r!==run){r=null;stats={};current=''}
  const summaries=profiles.map(p=>({id:p.id,name:p.name||profileName(p.source),count:Array.isArray(p.nodes)?p.nodes.length:0,remember:!!p.remember}))
- return {samplesByNode,phase,report,verified,unreachable,version:r?.version,provider:activeProfile,profileId,profiles:summaries,remember,updated,refreshHours,favorites,speeds,tray,rules:rules.length,skipped,truncated,protocols:nodes.map(x=>x.n.type.toUpperCase()+' · '+(x.n['reality-opts']?'Reality'+(x.n.flow?' · Vision':''):String(x.n.network||'tcp').toUpperCase())),names:nodes.map(x=>x.label),usage,selected,mode,kind,logs,delays,busy,since:r?.since,port:r?.since?r.port:0,up:stats.uploadTotal||0,down:stats.downloadTotal||0,current:current.startsWith('XF')?nodes[+current.slice(2)]?.label:'',refresh:source.startsWith('https://')}
+ return {release:updates.state(),economy,bypass,pendingBypass:!!r?.since&&JSON.stringify(r.appliedBypass)!==JSON.stringify(bypass),meter:stats.traffic,samplesByNode,phase,report,verified,unreachable,version:r?.version,provider:activeProfile,profileId,profiles:summaries,remember,updated,refreshHours,favorites,speeds,tray,rules:rules.length,skipped,truncated,protocols:nodes.map(x=>x.n.type.toUpperCase()+' · '+(x.n['reality-opts']?'Reality'+(x.n.flow?' · Vision':''):String(x.n.network||'tcp').toUpperCase())),names:nodes.map(x=>x.label),usage,selected,mode,kind,logs,delays,busy,since:r?.since,port:r?.since?r.port:0,up:stats.uploadTotal||0,down:stats.downloadTotal||0,current:current.startsWith('XF')?nodes[+current.slice(2)]?.label:'',refresh:source.startsWith('https://')}
 }
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer')
@@ -496,9 +621,14 @@ const server=http.createServer(async(req,res)=>{
  last=Date.now()
  let data='';req.setEncoding('utf8');for await(const c of req){data+=c;if(data.length>2100000)fail('内容过长')}
  let b=JSON.parse(data)
- if(b.a==='window'){if(quitting)return res.end('quit');return desktop.watch(res)}
- if(b.a==='close'){if(!tray)closingAt=Date.now()+800;return res.end('{}')}
+ if(b.a==='window'){if(quitting)return res.end('quit');windowClosedAt=0;return desktop.watch(res)}
+ if(b.a==='close'){windowClosedAt=Date.now();if(!tray)closingAt=Date.now()+800;return res.end('{}')}
  closingAt=0
+ if(['releaseAuto','releaseSource','releaseCheck','releaseSkip'].includes(b.a)){
+  if(quitting)fail('程序正在退出。')
+  await updates.action(b)
+  return res.end(JSON.stringify({release:updates.state()}))
+ }
  if(b.a==='cancel'){if(job){job.abort();phase='正在取消…'}return res.end('{}')}
  if(b.a==='quit'){res.end('{}');quit();return}
  if(b.a==='stop'){job?.abort();desktop.release();await stop()}
@@ -523,21 +653,33 @@ function quit(){
  })()
  return shutdown
 }
-function show(){
- if(!origin||quitting)return
+let updatesTick=Date.now(),opening,launchedAt=0
+async function show(){
+ if(!origin||quitting||opening)return
  closingAt=0;last=Date.now()
- const edge=[process.env['ProgramFiles(x86)'],process.env.ProgramFiles,process.env.LOCALAPPDATA].filter(Boolean).map(dir=>path.join(dir,'Microsoft','Edge','Application','msedge.exe')).find(f=>fs.existsSync(f))
- if(!edge){console.error('未找到 Microsoft Edge');process.exitCode=1;server.close();return}
- const child=cp.spawn(edge,['--app='+origin+'/#'+key,'--window-size=890,790','--disable-background-timer-throttling','--user-data-dir='+path.join(home,'window')],{stdio:'ignore',detached:true})
- child.on('error',()=>{console.error('无法打开 Microsoft Edge');quit()});child.unref()
+ opening=true
+ try{
+  const found=await new Promise(ok=>cp.execFile(path.join(__dirname,'CloseWindow.exe'),['--focus'],{windowsHide:true,timeout:4000},err=>ok(!err)))
+  if(found||quitting)return
+  // A live page may still be initializing, or WMI may be unavailable.
+  if(!windowClosedAt&&desktop.focusWindow())return
+  if(Date.now()-launchedAt<5000&&!windowClosedAt)return
+  const edge=[process.env['ProgramFiles(x86)'],process.env.ProgramFiles,process.env.LOCALAPPDATA].filter(Boolean).map(dir=>path.join(dir,'Microsoft','Edge','Application','msedge.exe')).find(f=>fs.existsSync(f))
+  if(!edge){console.error('未找到 Microsoft Edge');process.exitCode=1;server.close();return}
+  launchedAt=Date.now();windowClosedAt=0
+  const child=cp.spawn(edge,['--app='+origin+'/#'+key,'--window-size=890,790','--disable-background-timer-throttling','--no-first-run','--user-data-dir='+path.join(home,'window')],{stdio:'ignore',detached:true})
+  child.on('error',()=>{console.error('无法打开 Microsoft Edge');quit()});child.unref()
+ }finally{opening=false}
 }
 async function tick(){
  if(quitting)return
+ if(!busy&&Date.now()-updatesTick>60000){updatesTick=Date.now();updates.check().catch(()=>{})}
  if(!tray&&((closingAt&&Date.now()>closingAt)||Date.now()-last>90000))return quit()
- if(!busy&&run?.since&&selected===-1&&mode!=='direct'&&!run.refreshing&&Date.now()>=(run.nextCheck||0)){
-  const r=run;r.refreshing=true
-  try{await chooseAuto(r,true)}catch{if(run===r)log('本轮选线未完成，继续保留原线路。')}
-  finally{r.nextCheck=Date.now()+60000;r.refreshing=false}
+ if(run?.since&&!run.reading&&Date.now()-(run.snapshot?.at||0)>3000)readStats(run).catch(()=>{})
+ if(!busy&&run?.since&&selected<0&&mode!=='direct'&&run.monitors?.[selected]&&!run.refreshing&&health.due(run,economy)){
+  const r=run
+  r.refreshTask=refreshGroup(r,selected)
+  await r.refreshTask
  }
  if(!busy&&!run&&remember&&source.startsWith('https://')&&nextRefresh&&Date.now()>=nextRefresh){
   schedule()
@@ -567,6 +709,7 @@ if(require.main===module){
   if(input)try{await load(await input,false);console.log('Imported',nodes.length)}catch(e){report=e.safe?e.message:'导入失败';log(report)}
   input=null;restoring=false
   show()
+  setTimeout(()=>updates.check().catch(()=>{}),6000).unref()
   setInterval(tick,1000).unref()
  })
  server.on('error',()=>{console.error('小付 VPN 已打开或端口已占用');process.exit(1)})

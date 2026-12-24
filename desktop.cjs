@@ -8,6 +8,14 @@ function watch(res){
  windows.add(res)
  res.on('close',()=>windows.delete(res))
 }
+function focusWindow(){
+ for(const res of windows){
+  if(res.destroyed||res.writableEnded)continue
+  res.end('focus')
+  return true
+ }
+ return false
+}
 async function closeWindows(){
  for(const res of windows)res.end('quit')
  await new Promise(ok=>cp.execFile(path.join(__dirname,'CloseWindow.exe'),[],{windowsHide:true,timeout:4000},()=>ok()))
@@ -48,4 +56,4 @@ async function take(signal){
  if(!child)throw Object.assign(Error('授权已过期，请重新连接。'),{safe:true})
  return child
 }
-module.exports={authorize,take,release,watch,closeWindows}
+module.exports={focusWindow,authorize,take,release,watch,closeWindows}

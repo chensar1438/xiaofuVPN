@@ -2,7 +2,7 @@
 const http=require('node:http'),https=require('node:https'),tls=require('node:tls')
 const net=require('node:net')
 const host='127.0.0.1',downloadHost='speed.cloudflare.com'
-const sampleBytes=2*1024*1024
+const sampleBytes=64*1024
 
 // Each test listener is bound to one proxy. Never mutate the shared Route selector.
 async function isolate(cfg,download){
@@ -38,7 +38,8 @@ async function pool(indices,width,task){
 }
 
 // One process streams the samples. The CONNECT tunnel is pinned to a single local listener.
-function download(port,signal){
+function download(port,signal,bytesLimit=sampleBytes){
+ if(![65536,262144,2097152].includes(bytesLimit))throw Error('invalid sample size')
  return new Promise((resolve,reject)=>{
   const start=performance.now()
   let bytes=0,checked=false,finished=false,channel,req,secure,prefix=''
@@ -62,20 +63,20 @@ function download(port,signal){
    if(res.statusCode!==200||head.length)return cancel()
    const agent=new https.Agent({keepAlive:false})
    agent.createConnection=()=>secure=tls.connect({socket,servername:downloadHost,rejectUnauthorized:true})
-   req=https.get({hostname:downloadHost,path:'/__down?bytes='+sampleBytes,agent,headers:{'Accept-Encoding':'identity','Cache-Control':'no-cache'}},response=>{
+   req=https.get({hostname:downloadHost,path:'/__down?bytes='+bytesLimit,agent,headers:{'Accept-Encoding':'identity','Cache-Control':'no-cache'}},response=>{
     if(response.statusCode!==200||/html/i.test(response.headers['content-type']||''))return cancel()
     checked=true
     response.on('data',chunk=>{
      if(prefix.length<128)prefix+=chunk.toString('latin1',0,128-prefix.length)
      bytes+=chunk.length
-     if(bytes>sampleBytes)cancel()
+     if(bytes>bytesLimit)cancel()
     })
     response.on('error',cancel)
-    response.on('end',()=>finish(bytes===sampleBytes?'ok':'error'))
+    response.on('end',()=>finish(bytes===bytesLimit?'ok':'error'))
    })
    req.on('error',cancel)
   })
   tunnel.end()
  })
 }
-module.exports={isolate,pool,download}
+module.exports={isolate,pool,download,sampleBytes}
