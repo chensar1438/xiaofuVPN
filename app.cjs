@@ -1,12 +1,13 @@
 'use strict'
 const fs=require('fs'),http=require('http'),net=require('net'),cp=require('child_process'),path=require('path')
 const token=()=>require('crypto').randomBytes(24).toString('hex'),key=token(),host='127.0.0.1',wait=n=>new Promise(r=>setTimeout(r,n)),target='https://www.gstatic.com/generate_204'
-const vault=require('./vault.cjs'),{receive}=require('./profiles.cjs'),{measure}=require('./speed.cjs')
-const connection=require('./connection.cjs'),batch=require('./batch.cjs')
+const backupTarget='https://cp.cloudflare.com/generate_204'
+const vault=require('./vault.cjs'),{receive}=require('./profiles.cjs')
+const connection=require('./connection.cjs')
 const desktop=require('./desktop.cjs'),quality=require('./quality.cjs')
-let samplesByNode={}
+let samplesByNode={},manualDelays=null,completedDelayRuns=0
 const tray=process.argv.includes('--tray')
-let rules=[],updated=0,remember=false,speeds={},favorites=[],job,quitting,shutdown,stopping,refreshHours=0,nextRefresh=0,activeProfile='临时导入',profileId='',profiles=[],skipped=0,truncated=0,verified=0,closingAt=0,restoring=false
+let rules=[],updated=0,remember=false,favorites=[],job,quitting,shutdown,stopping,refreshHours=0,nextRefresh=0,activeProfile='临时导入',profileId='',profiles=[],skipped=0,truncated=0,verified=0,closingAt=0,restoring=false
 const home=path.join(process.env.LOCALAPPDATA,'XiaoFuVPN'),exe=path.join(__dirname,'mihomo.exe')
 fs.mkdirSync(home,{recursive:true})
 let report='',phase='',nodes=[],source='',usage={},selected=0,mode='rule',kind='system',run,busy=false,last=Date.now(),origin,logs=[],delays={}
@@ -44,7 +45,7 @@ function schedule(){nextRefresh=remember&&source.startsWith('https://')&&refresh
 function useProfile(p={}){
  lastRanking=0
  if(profileId&&profileId!==p.id&&profiles.some(item=>item.id===profileId)){
-  results.set(profileId,{delays,speeds,samplesByNode})
+  results.set(profileId,{delays,samplesByNode,manualDelays})
  }
  nodes=p.nodes||[];usage=p.usage||{};source=p.source||'';rules=p.rules||[];updated=p.updated||0
  skipped=p.skipped||0;truncated=p.truncated||0;profileId=p.id||'';activeProfile=p.name||'我的订阅'
@@ -52,7 +53,7 @@ function useProfile(p={}){
  remember=!!p.remember;selected=p.selected??0;mode=p.mode||'rule';kind=p.kind||'system'
  favorites=p.favorites||[];refreshHours=p.refreshHours||0
  const prior=results.get(profileId)
- samplesByNode=prior?.samplesByNode||{};report='';delays=prior?.delays||{};speeds=prior?.speeds||{};verified=0;schedule()
+ samplesByNode=prior?.samplesByNode||{};manualDelays=prior?.manualDelays??null;report='';delays=prior?.delays||{};verified=0;schedule()
  results.delete(profileId)
  if(nextRefresh&&updated+refreshHours*3600000<Date.now())nextRefresh=Date.now()+3000
 }
@@ -117,11 +118,12 @@ function config(r,k,m,i,items=nodes,profileRules=rules){
  let localRules=['IP-CIDR,127.0.0.0/8,DIRECT,no-resolve','IP-CIDR,10.0.0.0/8,DIRECT,no-resolve','IP-CIDR,192.168.0.0/16,DIRECT,no-resolve','IP-CIDR,172.16.0.0/12,DIRECT,no-resolve','DOMAIN-SUFFIX,cn,DIRECT','GEOSITE,cn,DIRECT','GEOIP,CN,DIRECT,no-resolve','MATCH,Route']
  const baseRules=profileRules?.length?profileRules:localRules
  const directApps=items===nodes?bypass:[]
- return {'find-process-mode':'always','mixed-port':r.port,'bind-address':host,'allow-lan':false,'external-controller':host+':'+r.ctl,secret:r.secret,mode:m,'log-level':'warning',proxies:items.map(x=>x.n),'proxy-groups':[{name:'Route',type:'select',proxies:[choice,...['Auto','Fallback',...names].filter(v=>v!==choice)]},{name:'Auto',type:'select',proxies:names},{name:'Fallback',type:'select',proxies:names}],rules:traffic.routeRules(baseRules,directApps),'geodata-mode':true,profile:{'store-selected':false},...(k==='tun'?{tun:{enable:true,device:'Mihomo',stack:'mixed','auto-route':true,'auto-detect-interface':true,'dns-hijack':['any:53']},dns:{enable:true,'enhanced-mode':'fake-ip',nameserver:['223.5.5.5','1.1.1.1']}}:{})}
+ return {'unified-delay':true,'find-process-mode':'always','mixed-port':r.port,'bind-address':host,'allow-lan':false,'external-controller':host+':'+r.ctl,secret:r.secret,mode:m,'log-level':'warning',proxies:items.map(x=>x.n),'proxy-groups':[{name:'Route',type:'select',proxies:[choice,...['Auto','Fallback',...names].filter(v=>v!==choice)]},{name:'Auto',type:'select',proxies:names},{name:'Fallback',type:'select',proxies:names}],rules:traffic.routeRules(baseRules,directApps),'geodata-mode':true,profile:{'store-selected':false},...(k==='tun'?{tun:{enable:true,device:'Mihomo',stack:'mixed','auto-route':true,'auto-detect-interface':true,'dns-hijack':['any:53']},dns:{enable:true,'enhanced-mode':'fake-ip',nameserver:['223.5.5.5','1.1.1.1']}}:{})}
 }
 
 async function api(r,url,body,signal=job?.signal){
- const timeout=url.startsWith('/group/')?25000:8500
+ const limit=/[?&]timeout=(\d+)/.exec(url)
+ const timeout=url.includes('/delay?')&&limit?Number(limit[1])+750:url.startsWith('/group/')?25000:8500
  let res=await fetch('http://'+host+':'+r.ctl+url,{headers:{Authorization:'Bearer '+r.secret,'Content-Type':'application/json'},signal:url.includes('/delay?')&&signal?AbortSignal.any([signal,AbortSignal.timeout(timeout)]):AbortSignal.timeout(timeout),...(body?{method:url==='/configs'?'PATCH':'PUT',body:JSON.stringify(body)}:{})})
  if(!res.ok){await res.body?.cancel();throw Error('api')}
  return res.status===204?{}:res.json()
@@ -155,14 +157,18 @@ async function stop(){
  })()
  try{await stopping}finally{stopping=null}
 }
-async function start(k,m,i,nic,preflight=false,testing=null,verifiedAuto){
+async function start(k,m,i,nic,preflight=false,delayOnly=false,verifiedAuto){
  if(stopping)await stopping
  assertActive()
  let r={life:new AbortController(),port:await port(),ctl:await port(),secret:token()}
  assertActive()
  r.appliedBypass=[...bypass]
  const cfg=config(r,k,m,i)
- if(testing){r.lanes=await batch.isolate(cfg,testing.download);assertActive()}
+ if(delayOnly){
+  delete cfg['mixed-port']
+  cfg['proxy-groups']=[]
+  cfg.rules=['MATCH,REJECT']
+ }
  if(nic)cfg['interface-name']=nic
  if(preflight&&m!=='direct'){
   phase='正在检查节点域名'
@@ -219,27 +225,30 @@ function checkNetwork(k){
 }
 
 
+async function probeDelay(r,i,signal,timeout,address=target){
+ try{
+  const result=await api(r,'/proxies/XF'+i+'/delay?timeout='+timeout+'&expected=204&url='+encodeURIComponent(address),undefined,signal)
+  return Number(result.delay)||0
+ }catch{return 0}
+}
+
 async function measureQuality(r,signal,progress,all=nodes.map((_,i)=>i)){
  const stats={}
  if(signal)require('node:events').setMaxListeners(nodes.length+20,signal)
  let done=0
  function check(){if(run!==r||signal?.aborted||quitting)fail('操作已取消')}
- await batch.pool(all,all.length,async i=>{
+ await Promise.all(all.map(async i=>{
   const samples=[]
   for(let round=0;round<3;round++){
    check()
-   let ms=0
-   try{
-    const result=await api(r,'/proxies/XF'+i+'/delay?timeout=3600&url='+encodeURIComponent(target),undefined,signal)
-    ms=Number(result.delay)||0
-   }catch{}
+   const ms=await probeDelay(r,i,signal,3600)
    check()
    samples.push(ms)
    if(progress)progress(++done,all.length*3,i,round===2?quality.summarize(samples):null)
    if(round<2)await wait(100)
   }
   stats[i]=quality.summarize(samples)
- })
+ }))
  return stats
 }
 async function prepareGroup(r,index,previous){
@@ -255,12 +264,9 @@ async function prepareGroup(r,index,previous){
  }
  async function probe(i,backup=false){
   check()
-  const url=backup?'https://cp.cloudflare.com/generate_204':target
-  try{
-   const result=await api(r,'/proxies/XF'+i+'/delay?timeout=3600&url='+encodeURIComponent(url),undefined,signal)
-   check()
-   return Number(result.delay)||0
-  }catch{check();return 0}
+  const ms=await probeDelay(r,i,signal,3600,backup?backupTarget:target)
+  check()
+  return ms
  }
  async function rank(indices,current){
   // Sample each candidate once and spend the other two probes on the short list.
@@ -284,14 +290,14 @@ async function prepareGroup(r,index,previous){
     samplesByNode[i]=q;delays[i]=q.median
    }))
    const ranked=Object.fromEntries(finalists.map(([i])=>[i,samplesByNode[i]]))
-   const best=quality.best(ranked,speeds,current)
+   const best=quality.best(ranked,current)
    if(indices.length===nodes.length&&best>=0)lastRanking=Date.now()
    return best
   }
   if(!indices.length)return -1
   const fresh=await measureQuality(r,signal,background?null:(done,total)=>{phase='综合选线 · 已检测 '+done+' / '+total+' 次'},indices)
   check()
-  const winner=quality.best(fresh,speeds,current)
+  const winner=quality.best(fresh,current)
   Object.assign(samplesByNode,fresh)
   for(const [i,q] of Object.entries(fresh))delays[i]=q.median
   if(indices.length===nodes.length)lastRanking=Date.now()
@@ -311,7 +317,7 @@ async function prepareGroup(r,index,previous){
   manager.accept(previous)
  }else{
   phase=auto?'综合选线 · 正在查找可用线路':'故障转移 · 正在按顺序检查'
-  const cached=auto&&Date.now()-lastRanking<health.freshness?quality.best(Object.fromEntries(Object.entries(samplesByNode).filter(([,q])=>q.total===3)),speeds,r[key]??-1):-1
+  const cached=auto&&Date.now()-lastRanking<health.freshness?quality.best(Object.fromEntries(Object.entries(samplesByNode).filter(([,q])=>q.total===3)),r[key]??-1):-1
   if(await manager.initial(auto,cached)<0)fail('未找到可用线路，请检查网络或更新订阅。')
  }
  r.monitors[index]?.controller.abort()
@@ -358,87 +364,55 @@ async function liveSet(b){
  if(i!==old||m!==oldMode){r.problemAt=0;r.lastGood=0}
  r.snapshot=null;selected=i;mode=m;verified=m==='direct'?0:Date.now();log('已切换，现有应用长连接可能需重新打开。');await persist()
 }
-async function runSpeed(){
+async function testDelays(){
  if(!nodes.length)fail('请先导入订阅')
- if(run?.since&&mode==='direct')fail('请先选择按规则分流或全部走代理。')
- let temp=!run
+ const active=run?.since?run:null
+ const all=nodes.map((_,i)=>i),signal=job.signal
+ require('node:events').setMaxListeners(all.length+20,signal)
  report=''
- try{
-  phase='正在测下载速度'
-  const r=run||await start('local','global',selected,undefined,true)
-  assertActive()
-  let i=selected
-  if(i<0){const p=(await api(r,'/proxies')).proxies;const n=p[p.Route.now]?.now;if(/^XF\d+$/.test(n))i=Number(n.slice(2))}
-  const v=await measure(r.port,job?.signal,256*1024)
-  assertActive()
-  speeds[i]=v
-  report=label(i)+' · 平均 '+v.mbps.toFixed(2)+' Mbps · '+(v.mbps/8).toFixed(2)+' MB/s'+(v.partial?'（部分样本）':'')+' · '+v.seconds.toFixed(1)+' 秒'
-  log(report)
- }catch(e){assertActive();fail(e.safe?e.message:'下载测试未完成，检查线路或稍后重试。')}finally{if(temp)await stop()}
-}
-async function runBatch(download,includeDelay,width,requested){
- const size=[65536,262144,2097152].includes(+requested)?+requested:65536
- if(!nodes.length)fail('请先导入订阅')
- if(run?.since)fail('请先断开连接，再批量测速。')
- const total=nodes.length,all=nodes.map((_,i)=>i)
- const limit=width==='all'?total:Math.min(total,[1,6,12].includes(+width)?+width:6)
- const signal=job.signal
- require('node:events').setMaxListeners(total+20,signal)
- report=''
- if(includeDelay){lastRanking=0;delays={};samplesByNode={}}
- if(download)speeds={}
- let done=0,usable=0,fast=0,r
+ manualDelays={}
+ let r,usable=0,fallback=0
  function check(){
-  assertActive()
-  if(run!==r)fail('测速内核已停止。')
+  if(signal.aborted||quitting)fail('操作已取消')
+  if(run!==r)fail('检测内核已停止。')
+ }
+ async function scan(indices,timeout,backup){
+  const misses=[]
+  let completed=0
+  const update=()=>{phase=(backup?'备用站复测':'HTTPS 延迟')+' · '+completed+' / '+indices.length}
+  update()
+  await Promise.all(indices.map(async i=>{
+   check()
+   const ms=await probeDelay(r,i,signal,timeout,backup?backupTarget:target)
+   check()
+   if(ms){
+    manualDelays[i]={ms,backup}
+    usable++
+    if(backup)fallback++
+   }else if(backup)manualDelays[i]={ms:0,backup:false}
+   else misses.push(i)
+   completed++
+   update()
+  }))
+  return misses
  }
  try{
-  phase='正在启动测速内核'
-  r=await start('local','rule',0,undefined,false,{download})
-  r.errors=new Set()
-  if(includeDelay){
-   await measureQuality(r,signal,(count,maximum,i,stats)=>{
-    phase='延迟并测 · '+count+' / '+maximum+' 次'
-    if(stats){
-     samplesByNode[i]=stats;delays[i]=stats.median
-     if(stats.median)usable++
-    }
-   })
-  }
-  check()
-  if(includeDelay)lastRanking=Date.now()
-  const candidates=includeDelay?all.filter(i=>delays[i]>0):all
-  const concurrent=Math.min(limit,candidates.length)
-  if(download&&concurrent){
-   done=0
-   const progress=()=>{phase='下载测速 · '+concurrent+' 条并发 · 已完成 '+done+' / '+candidates.length}
-   progress()
-   await batch.pool(candidates,concurrent,async i=>{
-    check()
-    let result
-    try{result=await batch.download(r.lanes[i],signal,size)}catch{result={error:true}}
-    check()
-    speeds[i]=result
-    if(!result.error)fast++
-    done++;progress()
-   })
-  }
-  report=(includeDelay?'延迟 '+usable+' / '+total+' 条通过。':'')+
-   (download&&concurrent?'下载 '+fast+' / '+candidates.length+' 条完成。样本共 '+(Object.values(speeds).reduce((sum,v)=>sum+(v.bytes||0),0)/1048576).toFixed(2)+' MiB。'+(concurrent>1?'并发共享带宽，结果仅供比较。':''):'')+
-   (download&&includeDelay&&usable<total?'跳过 '+(total-usable)+' 条未通过线路。':'')
-  if((includeDelay?!usable:!fast)&&r.errors.size)report+=' '+connection.reason(r)
+  phase=active?'正在检测 HTTPS 延迟':'正在启动延迟检测内核'
+  r=active||await start('local','rule',0,undefined,false,true)
+  const misses=await scan(all,2300,false)
+  if(misses.length)await scan(misses,3500,true)
+  report='延迟 '+usable+' / '+all.length+' 条通过。'+(fallback?' '+fallback+' 条由备用站测得。':'')
+  if(!usable&&r.errors?.size)report+=' '+connection.reason(r)
+  completedDelayRuns++
   log(report)
  }finally{
-  await stop()
-  if(signal.aborted){report='已取消，已保留完成的测速结果。';log(report)}
+  if(!active)await stop()
+  if(signal.aborted){report='已取消，已保留完成的延迟结果。';log(report)}
  }
 }
 async function action(b){
  if(b.a==='stop'){desktop.release();return stop()}
- if(b.a==='speed')return runSpeed()
- if(b.a==='test')return runBatch(false,true)
- if(b.a==='speedAll')return runBatch(true,false,b.width,b.bytes)
- if(b.a==='testAll')return runBatch(true,true,b.width,b.bytes)
+ if(b.a==='test')return testDelays()
  if(b.a==='economy'){
   if(!profileId)fail('请先添加订阅。')
   if(run?.refreshing){
@@ -555,6 +529,7 @@ async function action(b){
    }))
    assertActive();if(run!==r)fail('检测内核已退出，请重试。')
    if(hits.length)selected=hits.sort((x,y)=>delays[x]-delays[y])[0]
+   manualDelays=null
    report=nic+' · '+hits.length+' / '+nodes.length+' 条通过两次检测。'+(hits.length?'已选中平均延迟最低的线路，连接前请关闭其他 TUN。':'没有稳定线路，建议换网络或联系节点服务方。')
    log(report);await persist()
   }finally{await stop()}
@@ -570,7 +545,7 @@ async function action(b){
   await stop()
   checkNetwork(kind)
   phase='正在启用虚拟网卡'
-  r=await start('tun',mode,selected,undefined,true,null,verifiedAuto)
+  r=await start('tun',mode,selected,undefined,true,false,verifiedAuto)
   // The elevated bridge watches its control pipe and owns the TUN core.
   phase='正在验证整机接管'
   await wait(1100)
@@ -605,7 +580,7 @@ async function state(){
  }catch{unreachable=true;stats=r.snapshot?.data||{}}
  if(r!==run){r=null;stats={};current=''}
  const summaries=profiles.map(p=>({id:p.id,name:p.name||profileName(p.source),count:Array.isArray(p.nodes)?p.nodes.length:0,remember:!!p.remember}))
- return {release:updates.state(),economy,bypass,pendingBypass:!!r?.since&&JSON.stringify(r.appliedBypass)!==JSON.stringify(bypass),meter:stats.traffic,samplesByNode,phase,report,verified,unreachable,version:r?.version,provider:activeProfile,profileId,profiles:summaries,remember,updated,refreshHours,favorites,speeds,tray,rules:rules.length,skipped,truncated,protocols:nodes.map(x=>x.n.type.toUpperCase()+' · '+(x.n['reality-opts']?'Reality'+(x.n.flow?' · Vision':''):String(x.n.network||'tcp').toUpperCase())),names:nodes.map(x=>x.label),usage,selected,mode,kind,logs,delays,busy,since:r?.since,port:r?.since?r.port:0,up:stats.uploadTotal||0,down:stats.downloadTotal||0,current:current.startsWith('XF')?nodes[+current.slice(2)]?.label:'',refresh:source.startsWith('https://')}
+ return {release:updates.state(),economy,bypass,pendingBypass:!!r?.since&&JSON.stringify(r.appliedBypass)!==JSON.stringify(bypass),meter:stats.traffic,manualDelays,completedDelayRuns,samplesByNode,phase,report,verified,unreachable,version:r?.version,provider:activeProfile,profileId,profiles:summaries,remember,updated,refreshHours,favorites,tray,rules:rules.length,skipped,truncated,protocols:nodes.map(x=>x.n.type.toUpperCase()+' · '+(x.n['reality-opts']?'Reality'+(x.n.flow?' · Vision':''):String(x.n.network||'tcp').toUpperCase())),names:nodes.map(x=>x.label),usage,selected,mode,kind,logs,delays,busy,since:r?.since,port:r?.since?r.port:0,up:stats.uploadTotal||0,down:stats.downloadTotal||0,current:current.startsWith('XF')?nodes[+current.slice(2)]?.label:'',refresh:source.startsWith('https://')}
 }
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer')
@@ -653,7 +628,7 @@ function quit(){
  })()
  return shutdown
 }
-let updatesTick=Date.now(),opening,launchedAt=0
+let updatesTick=Date.now(),opening,launchedAt=0,initialDelayPending=false
 async function show(){
  if(!origin||quitting||opening)return
  closingAt=0;last=Date.now()
@@ -685,6 +660,20 @@ async function tick(){
   schedule()
   try{await doJob({a:'load'})}catch{log('自动更新失败，已保留当前线路')}
  }
+ if(initialDelayPending&&!busy&&!quitting){
+  // A subscription restored past its refresh time is refreshed before the first probe.
+  if(nextRefresh&&nextRefresh<=Date.now()+3000&&!run?.since)return
+  initialDelayPending=false
+  if(remember&&nodes.length&&!manualDelays){
+   try{await doJob({a:'test'})}
+   catch(e){
+    if(!report&&!quitting){
+     report=e.safe?e.message:'启动时未能完成延迟检测，可点击「测延迟」重试。'
+     log(report)
+    }
+   }
+  }
+ }
 }
 if(require.main===module){
  const initial=process.argv.includes('--tray-import')||process.argv.includes('--import-stdin')
@@ -708,6 +697,7 @@ if(require.main===module){
   await restore()
   if(input)try{await load(await input,false);console.log('Imported',nodes.length)}catch(e){report=e.safe?e.message:'导入失败';log(report)}
   input=null;restoring=false
+  initialDelayPending=remember&&nodes.length>0
   show()
   setTimeout(()=>updates.check().catch(()=>{}),6000).unref()
   setInterval(tick,1000).unref()

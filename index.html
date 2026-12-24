@@ -46,9 +46,9 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600}summary:focus-vis
 #addProfile{flex-shrink:0}#newKeep{padding:0;font-size:13px}#newKeep small{margin:3px 0 0}#currentSource{max-width:225px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:2px 0 0}
 button:disabled,select:disabled{cursor:not-allowed}#save:disabled{cursor:not-allowed}#profiles:disabled{opacity:.75}
 
-.bar>.line{flex-wrap:wrap}.bar>.line .flex{gap:4px}#parallel{font-size:12px;padding:9px 6px}.bar #report{margin:5px 0 10px}.node .fast{overflow-wrap:anywhere;max-width:100%}
+.bar>.line{flex-wrap:wrap}.bar>.line .flex{gap:4px}.bar #report{margin:5px 0 10px}.node .fast{overflow-wrap:anywhere;max-width:100%}
 
-.bar>.line>.flex{flex-wrap:wrap;justify-content:flex-end}#sample,#parallel{padding:7px 5px;font-size:12px}.bar>.line button{padding:9px 10px}#meterBox{margin:12px 0 0}#meterApps{overflow-wrap:anywhere}
+.bar>.line>.flex{flex-wrap:wrap;justify-content:flex-end}.bar>.line button{padding:9px 10px}#meterBox{margin:12px 0 0}#meterApps{overflow-wrap:anywhere}
 
 .economy{margin-bottom:12px}
 #saverBox .saveToggle{display:flex;align-items:center;gap:6px;color:#08765d;font-size:13px;padding:5px 8px;background:#e4f6f0;border-radius:10px}
@@ -72,6 +72,15 @@ button:disabled,select:disabled{cursor:not-allowed}#save:disabled{cursor:not-all
 #releaseStatus{overflow-wrap:anywhere}
 #updater{margin-top:12px}
 #releaseBanner button{font-size:13px}
+.latencyRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.latencyBadge{display:inline-flex;align-items:center;gap:4px;border-radius:7px;padding:2px 7px;font-size:12px;font-weight:600;line-height:1.5;font-variant-numeric:tabular-nums;background:#edf1f5;color:#455768}
+.latencyGood{background:#dff4e5;color:#125a32}
+.latencyFair{background:#fff1c3;color:#744900}
+.latencyPoor{background:#fee5e5;color:#9b2828}
+.latencyDown{background:#222730;color:#fff}
+#latencyLegend{margin:0 0 9px;gap:6px}
+#latencyLegend .latencyBadge{font-weight:500}
+.latencyBackup{font-size:11px;color:#526473}
 </style>
 <nav><img src="/cat.png" width="50" height="50" alt="小付 VPN" style="margin-bottom:6px"><div id="rail" style="display:grid;gap:10px"></div><button id="exit" onclick="shutdown()">退出</button></nav><main>
 <header><div id="title"></div><span id="status"></span></header>
@@ -102,16 +111,22 @@ button:disabled,select:disabled{cursor:not-allowed}#save:disabled{cursor:not-all
 </details><small id="meterLeader"></small>
 </div>
 <details class="box"><summary>连接诊断与运行记录</summary>
-<small>小付 VPN · <span id="diagVersion">v1.0.1</span></small>
+<small>小付 VPN · <span id="diagVersion">v1.0.0</span></small>
 <small id="diag"></small><small id="proxyInfo"></small><small id="trayTip"></small>
 <div id="history" aria-label="运行记录"></div></details></section>
 <section hidden>
 <div class="bar"><div class="line"><div style="min-width:0"><b id="lineCount">可用线路</b><small id="currentSource"></small></div><div class="flex">
-<select id="sample" aria-label="下载样本大小" title="单条线路的下载样本"><option value="65536" selected>快速 64 KiB</option><option value="262144">省流 256 KiB</option><option value="2097152">标准 2 MiB</option></select><select id="parallel" aria-label="下载并发数" title="同时测下载的线路数，越多越快，但会共享带宽"><option value="1">下载逐条</option><option selected value="6">下载 6 条并发</option><option value="12">下载 12 条并发</option><option value="all">下载全部并发</option></select><button class="link" onclick="act('test')">测延迟</button><button class="link" onclick="downloadTest('speedAll')">测下载</button><button class="blue" id="speedBtn" onclick="downloadTest('testAll')">全都测</button>
+<button class="blue" id="delayBtn" onclick="act('test')">测延迟</button>
 </div></div>
-<p id="report"></p>
+<p id="report" role="status"></p>
+<div class="flex" id="latencyLegend" aria-label="延迟分级" hidden>
+ <span class="latencyBadge latencyGood">良好 &lt;200 ms</span>
+ <span class="latencyBadge latencyFair">一般 200–499 ms</span>
+ <span class="latencyBadge latencyPoor">较慢 ≥500 ms</span>
+ <span class="latencyBadge latencyDown">两站均未通过</span>
+</div>
 <div class="flex"><input type="search" id="search" placeholder="搜索线路名称" aria-label="搜索线路"><button id="onlyFav" onclick="onlyFav=!onlyFav;drawCards()">☆ 收藏</button>
-<select aria-label="排序方式" id="order"><option value="default">默认顺序</option><option value="delay">延迟从低到高</option><option value="speed">下载从快到慢</option></select></div></div>
+<select aria-label="排序方式" id="order"><option value="default">默认顺序</option><option value="delay">延迟从低到高</option></select></div></div>
 <div id="cards"></div><p id="hint"></p>
 </section>
 <section hidden><div class="stack">
@@ -130,16 +145,16 @@ button:disabled,select:disabled{cursor:not-allowed}#save:disabled{cursor:not-all
 <div id="reason" role="alert" class="bad"></div><div class="line"><label id="newKeep"><input type="checkbox" id="saveNew">记住新订阅<small id="importHint">勾选后由 Windows 加密保存。重复链接会更新原订阅。</small></label><button class="blue" id="addProfile" onclick="importNow()">导入并选线路</button></div>
 </div>
 <div class="box" id="updateCard">
-<div class="line"><div><b>客户端更新</b>　<span id="currentVersion">v1.0.1</span></div><button class="subtle" id="checkUpdates" onclick="releaseAction('releaseCheck')">检查更新</button></div>
+<div class="line"><div><b>客户端更新</b>　<span id="currentVersion">v1.0.0</span></div><button class="subtle" id="checkUpdates" onclick="releaseAction('releaseCheck')">检查更新</button></div>
 <small id="releaseStatus" role="status"></small>
 <div class="line"><label><input id="releaseAuto" type="checkbox" onchange="releaseAction('releaseAuto',{enabled:this.checked})">每天自动检查一次</label><button class="link" onclick="el('updater').open=!el('updater').open">更新地址</button></div>
-<details id="updater"><summary>接收发布提醒</summary><small>只填写发布者提供的 HTTPS 公告地址。更新检查只获取版本信息，下载由你确认。</small>
-<div class="flex"><input type="url" id="releaseUrl" maxlength="512" placeholder="https://…/latest.json" aria-label="版本公告地址" autocomplete="off" spellcheck="false"><button id="saveReleaseUrl" class="link" onclick="saveReleaseSource()">保存并检查</button></div></details>
+<details id="updater"><summary>接收发布提醒</summary><small>默认检查 GitHub 正式版。可改用可信的 HTTPS 公告地址，下载由你确认。</small>
+<div class="flex"><input type="url" id="releaseUrl" maxlength="512" placeholder="https://…/latest.json" aria-label="版本公告地址" autocomplete="off" spellcheck="false"><button id="saveReleaseUrl" class="link" onclick="saveReleaseSource()">保存并检查</button><button class="link" id="resetRelease" onclick="releaseAction('releaseSource',{url:''})">恢复 GitHub</button></div></details>
 </div></div></section>
 </main><footer><div id="msg" role="status"></div><button id="cancel" hidden onclick="cancelJob()">取消</button><button id="go" class="blue" onclick="connect()"></button></footer>
 <script>
 const el=id=>document.getElementById(id),key=location.hash.slice(1)||sessionStorage.xf;sessionStorage.xf=key;history.replaceState(null,'','/')
-let onlyFav=false,inFlight=false,seq=0,latest=0,drawn="",data={},tab=0,prev,working=false,notice='',series=Array(61).fill(0)
+let seenDelayRuns=0,onlyFav=false,inFlight=false,seq=0,latest=0,drawn="",data={},tab=0,prev,working=false,notice='',series=Array(61).fill(0)
 const titles=['首页','线路','订阅']
 const icons=['M3 13a9 9 0 1 1 18 0v5H3z M12 14l5-6 M6 14h1','M4 4h16v6H4z M4 14h16v6H4z M7 7h1 M7 17h1','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0']
 titles.forEach((t,i)=>{
@@ -278,10 +293,11 @@ function renderRelease(info){
  }else el('releaseLink').removeAttribute('href')
  if(info.feed!==shownFeed){el('releaseUrl').value=info.feed;shownFeed=info.feed}
  const locked=checkingUpdate||info.checking
- for(const id of ['checkUpdates','saveReleaseUrl','releaseAuto'])el(id).disabled=locked
+ for(const id of ['checkUpdates','saveReleaseUrl','resetRelease','releaseAuto'])el(id).disabled=locked
  el('releaseAuto').checked=info.enabled
  el('releaseUrl').readOnly=!!info.locked
  el('saveReleaseUrl').hidden=!!info.locked
+ el('resetRelease').hidden=!!info.locked||info.official
  write('releaseStatus',locked?'正在检查版本…':info.message||(!info.configured?'等待设置更新地址。':info.available?'可以更新至 '+item.version:info.success?'上次成功检查 '+new Date(info.success).toLocaleString():'等待首次检查'))
 }
 async function releaseAction(a,extra={}){
@@ -323,13 +339,18 @@ function render(d){
  write('traffic',!live?'等待连接':!meter?'统计暂不可用':'↑ '+fmt(meter.up)+'　↓ '+fmt(meter.down))
  el('ring').style.background='conic-gradient(#157cbd '+(meter?.proxy?100*meter.down/meter.proxy:0)+'%,#8bcedb 0)'
  drawProfiles(d)
- for(const item of document.querySelectorAll('.bar .line button,#parallel,#sample'))item.disabled=working||d.busy||live||!d.names.length
- write('report',live?'请断开后再测速。':d.busy?d.phase:d.report||'手动测延迟每条测 3 次，显示成功样本的中位数。快速下载每条 64 KiB，适合粗筛。只看延迟可点「测延迟」。')
+ el('delayBtn').disabled=working||d.busy||!d.names.length
+ el('latencyLegend').hidden=!d.manualDelays
+ write('report',d.busy?d.phase:d.report||'测量通过线路访问测试站的 HTTPS 延迟。')
  write('history',d.logs.join('\n')||'等待导入订阅')
  write('diag',live?'Mihomo '+d.version+' · '+(d.unreachable?'无法读取内核状态':d.verified?'最近一次 HTTPS 验证 '+new Date(d.verified).toLocaleTimeString():'直连模式'):'当前未连接')
  write('proxyInfo',live?'本地端口 127.0.0.1:'+d.port+' · '+(d.current||chosen(d)):'开启日常上网或 TUN 前，请先断开其他代理。两个开关都关闭时仅使用本地端口。')
  write('trayTip',d.tray?'关闭窗口后小付 VPN 会留在托盘。右键小猫图标可断开或退出。':'关闭此窗口会停止内核并退出。')
- let signature=JSON.stringify([d.economy,d.profileId,d.names,d.delays,d.samplesByNode,d.selected,d.speeds,d.favorites,d.protocols,d.current,d.mode])
+ if(d.completedDelayRuns>seenDelayRuns){
+  seenDelayRuns=d.completedDelayRuns
+  if(d.manualDelays){el('order').value='delay';drawn=''}
+ }
+ let signature=JSON.stringify([d.economy,d.profileId,d.names,d.manualDelays,d.delays,d.samplesByNode,d.selected,d.favorites,d.protocols,d.current,d.mode])
  if(signature!==drawn){drawn=signature;drawCards(d)}
  let secs=Math.max(0,Math.floor((now-d.since)/1000))
  write('go',live?'Ⅱ　断开　'+[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(x=>String(x).padStart(2,'0')).join(':'):d.names.length?'▶　连接':'＋　导入订阅')
@@ -339,12 +360,41 @@ function render(d){
  write('msg',notice||(working||d.busy?d.phase||'处理中…':live?(d.tray?'关闭窗口后仍在托盘运行':'已连接，可在线路页切换'):d.names.length?(d.kind==='local'?'仅本地端口 · ':'')+chosen(d):'从订阅页开始，导入自己的节点'))
  data=d
 }
+function appendLatency(card,result){
+ const row=document.createElement('span')
+ row.className='latencyRow'
+ const badge=document.createElement('span')
+ badge.className='latencyBadge'
+ row.append(badge)
+ if(!result){
+  badge.textContent='未测'
+ }else if(!result.ms){
+  badge.classList.add('latencyDown')
+  badge.textContent='未通过'
+  badge.title='Google 和 Cloudflare 测试站均未返回有效响应'
+ }else{
+  const {ms,backup}=result
+  const [tone,label]=ms<200?['Good','良好']:ms<500?['Fair','一般']:['Poor','较慢']
+  badge.classList.add('latency'+tone)
+  badge.textContent=ms+' ms · '+label
+  badge.title='HTTPS 测试站 · '+(backup?'Cloudflare':'Google')
+  if(backup){
+   const hint=document.createElement('span')
+   hint.className='latencyBackup'
+   hint.textContent='备用站'
+   row.append(hint)
+  }
+ }
+ card.append(row)
+}
 function drawCards(d=data){
  if(!d.names)return
  const list=el('cards'),q=el('search').value.trim().toLowerCase()
  const indices=[...d.names.keys()].filter(i=>(!onlyFav||d.favorites.includes(d.names[i]))&&d.names[i].toLowerCase().includes(q))
- if(el('order').value==='delay')indices.sort((a,b)=>(d.delays[a]||Infinity)-(d.delays[b]||Infinity))
- if(el('order').value==='speed')indices.sort((a,b)=>(d.speeds[b]?.mbps||0)-(d.speeds[a]?.mbps||0))
+ if(el('order').value==='delay'){
+  const measured=i=>(d.manualDelays?d.manualDelays[i]?.ms:d.delays[i])||Infinity
+  indices.sort((a,b)=>measured(a)-measured(b))
+ }
  write('lineCount',indices.length+' 条线路')
  el('onlyFav').className=onlyFav?'on':''
  list.replaceChildren()
@@ -354,11 +404,14 @@ function drawCards(d=data){
   const b=document.createElement('button');b.className='node'+(i===d.selected?' on':'');b.setAttribute('aria-pressed',i===d.selected)
   const title=document.createElement('strong');title.textContent=chosen({...d,selected:i});b.title=title.textContent;b.append(title)
   const s=document.createElement('small')
-  s.textContent=i===-1?(d.economy?'省流 · 异常时复查':'每 5 分钟复查 · 轮换对比'):i===-2?(d.economy?'省流 · 异常时寻找替补':'每 2 分钟检查 · 失效后切换'):d.protocols[i]+' · '+(d.delays[i]===undefined?'未测延迟':d.delays[i]?d.delays[i]+' ms':'未通过')
+  s.textContent=i===-1?(d.economy?'省流 · 异常时复查':'每 5 分钟复查 · 轮换对比'):i===-2?(d.economy?'省流 · 异常时寻找替补':'每 2 分钟检查 · 失效后切换'):d.protocols[i]
   if(i<0&&d.selected===i&&d.current&&d.mode!=='direct'){const actual=document.createElement('b');actual.className='fast';actual.textContent='正在使用 · '+d.current;b.append(actual)}
-  if(d.delays[i]===0)s.className='bad'
+  if(i>=0&&!d.manualDelays&&d.delays[i]!==undefined){
+   s.textContent+=d.delays[i]?' · 自动探测 '+d.delays[i]+' ms':' · 自动探测未通过'
+  }
   b.append(s)
-  const q=d.samplesByNode?.[i]
+  if(i>=0&&(d.manualDelays||d.delays[i]===undefined))appendLatency(b,d.manualDelays?.[i])
+  const q=d.manualDelays?null:d.samplesByNode?.[i]
   if(q){
    const detail=document.createElement('small')
    detail.textContent='抖动 '+(q.jitter==null?'—':q.jitter+' ms')+' · 失败 '+q.failed+'/'+q.total+' ('+Math.round(100*q.failed/q.total)+'%)'
@@ -366,13 +419,12 @@ function drawCards(d=data){
    if(q.failed)detail.className='bad'
    b.append(detail)
   }
-  if(d.speeds[i]){let rate=document.createElement('b');rate.className=d.speeds[i].error?'bad':'fast';rate.textContent=d.speeds[i].error?'下载未通过':(d.speeds[i].mbps/8).toFixed(2)+' MB/s'+(d.speeds[i].partial?' · 部分':'');b.append(rate)}
   b.onclick=()=>act('set',{i});wrap.append(b)
   if(i>=0){let f=document.createElement('button'),fav=d.favorites.includes(d.names[i]);f.className='fav'+(fav?' active':'');f.textContent=fav?'★':'☆';f.title=fav?'取消收藏':'收藏线路';f.onclick=()=>act('fav',{i});wrap.append(f)}
   list.append(wrap)
  }
  if(!indices.length){let e=document.createElement('div');e.className='empty box';e.textContent=d.names.length?'没有匹配的线路':'请先在订阅页添加线路';list.append(e)}
- write('hint',d.names.length?'自动选择优先稳定，再看延迟、抖动和已有下载速度，故障转移按订阅原顺序切换。已建立的长连接可能需要重新打开。':'')
+ write('hint',d.names.length?'自动选择优先稳定，再看延迟和抖动，故障转移按订阅原顺序切换。已建立的长连接可能需要重新打开。':'')
 }
 el('search').oninput=el('order').onchange=()=>drawCards()
 async function request(a,extra={}){
@@ -381,13 +433,6 @@ async function request(a,extra={}){
  const d=await r.json()
  if(d.error)throw Error(d.error)
  return d
-}
-function downloadTest(a){
- const bytes=Number(el('sample').value),count=data.names.length
- const size=String(count*bytes/1048576)
- const what=a==='testAll'?'先测延迟，然后对通过的线路测下载。':''
- if(!confirm(what+'共 '+count+' 条线路，下载样本最多 '+size+' MiB，另有握手和协议开销。继续吗？'))return
- return act(a,{width:el('parallel').value,bytes})
 }
 async function act(a,extra={}){
  if(a==='state'&&inFlight)return
@@ -400,7 +445,7 @@ async function act(a,extra={}){
   if(a!=='state'){
    working=false;latest=seq
    if(a==='appRoute')notice=d.pendingBypass?'已保存直连设置，断开后重新连接生效。':d.mode!=='rule'?'已保存。请在按规则分流模式下连接。':'应用直连设置已保存。'
-   if(a==='set'&&extra.i<0&&!d.since)notice=d.mode==='direct'?'当前为全部直连，切换到分流或代理模式后才会使用线路。':extra.i===-1?'连接时自动检测稳定性和延迟，参考已有下载结果。':'连接时按订阅顺序选可用线路，故障时自动切换。'
+   if(a==='set'&&extra.i<0&&!d.since)notice=d.mode==='direct'?'当前为全部直连，切换到分流或代理模式后才会使用线路。':extra.i===-1?'连接时自动检测稳定性和延迟。':'连接时按订阅顺序选可用线路，故障时自动切换。'
    if(['load','switch','clear'].includes(a)){
     onlyFav=false;el('search').value='';el('order').value='default';drawn=''
     write('reason','')
@@ -411,8 +456,7 @@ async function act(a,extra={}){
      notice=(a==='switch'?'已切换至 '+d.provider:extra.s?'已导入':'已更新')+' · '+importStats(d)
     }
    }
-   if(a==='test'||a==='testAll'||a==='physical'){el('order').value='delay';drawn=''}
-   if(a==='speedAll'){el('order').value='speed';drawn=''}
+   if(a==='physical'){el('order').value='delay';drawn=''}
   }
   if(a!=='state'||id>latest){latest=Math.max(id,latest);render(d)}
   return true

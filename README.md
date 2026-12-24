@@ -1,28 +1,60 @@
-<img src="cat.png" width="96" alt="小付 VPN 小猫图标">
+<p align="center"><img src="./cat.png" alt="小付 VPN 猫咪图标" width="100"></p>
 
-# 小付 VPN v1.0.1
+# 小付 VPN
 
-Windows x64 桌面客户端，使用 Mihomo 内核。
+面向 Windows x64 的桌面代理客户端，基于 [Mihomo](https://github.com/MetaCubeX/mihomo) 构建。你可以在同一个窗口管理多份订阅，比较线路延迟，并查看哪些应用正在使用代理流量。
 
-## 启动
+**[下载 Windows 客户端](https://github.com/chensar1438/xiaofuVPN/releases/latest)**　·　[使用说明](使用说明.txt)　·　[反馈问题](https://github.com/chensar1438/xiaofuVPN/issues)
 
-下载 [v1.0.1 客户端 ZIP](../../releases/tag/v1.0.1) 并完整解压，准备 Node.js 22、Microsoft Edge、Windows PowerShell 和系统 curl.exe，双击 **小付VPN.exe**。在「订阅」页导入自己的订阅，选择线路后连接。
+## 快速开始
 
-## 功能
+请准备 Windows x64、[Node.js 22](https://nodejs.org/en/download)、Microsoft Edge 和 Windows PowerShell。客户端需自行导入节点或订阅。
 
-- 支持 HTTPS 订阅、Clash YAML / JSON、Base64 和 VLESS、Trojan、VMess、Shadowsocks 节点。支持 Reality、Vision 及多份订阅。
-- 每条线路采样三次，显示延迟中位数、抖动和失败率。自动选择综合稳定性、延迟及已有下载结果。故障转移按订阅顺序选择可用线路。
-- 支持并发延迟及下载测试。默认下载样本为每条 64 KiB。省流选线默认开启，正常使用时暂停定时探测。首页可查看应用代理用量，也可在按规则分流时为指定应用配置直连。
-- 日常上网使用 Windows 系统代理。开启 TUN 时由 Windows 弹出管理员授权。
-- 可选用 Windows DPAPI 加密保存订阅。托盘退出会关闭客户端窗口并停止内核。
+1. 在正式版的 **Assets** 里下载文件名以 `XiaoFuVPN-Windows-x64-` 开头的 ZIP，完整解压，双击 **小付VPN.exe**。
+2. 打开「订阅」，粘贴 HTTPS 订阅地址或选择本地文件。勾选「记住新订阅」后，下次启动会自动恢复。
+3. 在线路页选择「自动选择」或指定线路。打开「日常上网」，点击「连接」。需要接管更多应用时，可以启用「虚拟网卡」并确认 Windows 授权。
 
-详见 [使用说明](使用说明.txt)。请自行保管订阅链接和节点凭据。
+关闭窗口后，程序会留在系统托盘。点击托盘图标可返回主窗口，右键选择「退出小付 VPN」即可停止内核并退出。
 
-## 更新提醒
+## 选择连接方式
 
-在「订阅 → 客户端更新」设置发布者提供的 HTTPS 公告地址。客户端默认每日检查版本，在界面显示说明和下载入口。发布时可使用随 Release 提供的发布助手，将生成的 ZIP 和 latest.json 上传到同一个 HTTPS 目录。
+| 方式 | 适用场景 | 工作方式 |
+| --- | --- | --- |
+| 日常上网 | 浏览器等遵循系统代理的应用 | 配置 Windows 系统代理 |
+| 虚拟网卡 | 游戏或忽略系统代理的应用 | 通过 TUN 接管流量，需要管理员授权 |
+| 本地端口 | 已支持自定义代理的工具 | 两个开关都关闭时，在本机提供代理端口 |
 
-## 构建
+使用「按规则分流」时，可把指定应用设为直连。修改后重新连接生效。直连应用使用本机网络出口。
+
+## 线路与用量
+
+- **延迟检测**　启动时自动检测当前记住的订阅。检测完成后按延迟从低到高排列，也可手动复测。测量的是通过线路访问测试站的 HTTPS 响应时间。首站未通过时，会换用备用站并标注来源。
+- **自动选择**　优先考虑探测失败次数较少的线路，再比较延迟中位数和抖动。故障转移遵循订阅原顺序。
+- **省流选线**　默认开启。线路正常时暂停定时探测，连续出现连接错误时复核并尝试切换。
+- **流量统计**　首页分别显示代理和直连用量估算，以及近 60 秒代理用量最高的应用。短连接可能漏计，套餐扣量以服务商为准。
+
+| 线路标记 | 含义 |
+| --- | --- |
+| 🟢 良好 | 低于 200 ms |
+| 🟡 一般 | 200–499 ms |
+| 🔴 较慢 | 500 ms 及以上 |
+| ⚫ 未通过 | 两个测试站均未返回有效响应 |
+| ⚪ 未测 | 本轮尚无结果 |
+
+## 订阅与隐私
+
+支持 HTTPS 订阅、Clash / Mihomo YAML 和 JSON、Base64 订阅，以及 VLESS、VMess、Trojan、Shadowsocks 分享链接。每份订阅最多读取 100 条兼容线路。具体协议限制见[使用说明](使用说明.txt)。
+
+新订阅默认仅供本次使用。选择记住后，客户端通过 Windows DPAPI 在本地加密保存订阅。提交问题时，请遮盖订阅地址、节点凭据和个人信息。
+
+## 获取更新
+
+客户端默认每天检查一次 [GitHub Releases](https://github.com/chensar1438/xiaofuVPN/releases)，发现新版本后展示更新说明和下载入口。可以在「订阅 → 客户端更新」手动检查或关闭自动检查。
+
+下载后可使用 PowerShell 的 `Get-FileHash` 核对 SHA-256。请先退出托盘中的旧版，再完整解压新版本。发布者可参阅[发布指南](release-tools/发布指南.txt)。
+
+<details>
+<summary>开发者构建说明</summary>
 
 Windows PowerShell 中可用 .NET Framework C# 编译器重建启动器和辅助程序。订阅辅助程序使用 Go。
 
@@ -36,6 +68,8 @@ go build -trimpath -ldflags "-s -w" -o subscription.exe subscription.go
 
 TUN 辅助程序会校验随包提供的 Mihomo 内核哈希。更换内核时需同步更新校验值。
 
-## 许可与数据
+</details>
+
+## 第三方组件与许可
 
 内核来自 [Mihomo v1.19.35](https://github.com/MetaCubeX/mihomo/tree/v1.19.35)，遵循 GPL-3.0 许可。Go 和 JS 依赖许可见随附文件。分流数据来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)。
