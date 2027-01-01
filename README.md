@@ -43,7 +43,9 @@ macOS 当前未提供 Intel 版本。Windows 安装版内置 Node.js，ZIP 便�
 - `XiaoFu/` 包含 Windows 客户端源码、运行组件及许可。
 - `release-tools/` 包含 Windows 安装包和发布工具。
 
-macOS v1.1.0 安装包已发布在 Releases，macOS 源码尚未同步到本仓库。
+- `macOS/` 包含 macOS v1.1.0 客户端源码、图标、构建脚本和测试。
+
+[macOS 构建与验证说明](macOS/README.md) · [macOS v1.1.0 源码](https://github.com/chensar1438/xiaofuVPN/tree/mac-v1.1.0/macOS)
 
 ## Windows 快速开始
 
