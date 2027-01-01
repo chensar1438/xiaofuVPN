@@ -1,10 +1,15 @@
-<p align="center"><img src="./cat.png" alt="小付 VPN 狐耳通讯员图标" width="100"></p>
+<p align="center"><img src="./XiaoFu/cat.png" alt="小付 VPN 狐耳通讯员图标" width="100"></p>
 
 # 小付 VPN
 
 面向 Windows x64 的桌面代理客户端，基于 [Mihomo](https://github.com/MetaCubeX/mihomo) 构建。你可以在同一个窗口管理多份订阅和 WireGuard 配置，比较线路延迟，并查看哪些应用正在使用代理流量。
 
-**[下载 Windows 客户端](https://github.com/chensar1438/xiaofuVPN/releases/latest)**　·　[使用说明](使用说明.txt)　·　[反馈问题](https://github.com/chensar1438/xiaofuVPN/issues)
+**[下载 Windows 客户端](https://github.com/chensar1438/xiaofuVPN/releases/latest)**　·　[使用说明](XiaoFu/使用说明.txt)　·　[反馈问题](https://github.com/chensar1438/xiaofuVPN/issues)
+
+## 仓库目录
+
+- `XiaoFu/`：客户端源码、运行组件及许可。
+- `release-tools/`：安装包和发布工具。
 
 ## 快速开始
 
@@ -47,7 +52,7 @@
 
 ## 订阅与隐私
 
-支持 HTTPS 订阅、Clash / Mihomo YAML 和 JSON、Base64 订阅，以及 VLESS、VMess、Trojan、Shadowsocks 分享链接。每份订阅最多读取 100 条兼容线路。具体协议限制见[使用说明](使用说明.txt)。
+支持 HTTPS 订阅、Clash / Mihomo YAML 和 JSON、Base64 订阅，以及 VLESS、VMess、Trojan、Shadowsocks 分享链接。每份订阅最多读取 100 条兼容线路。具体协议限制见[使用说明](XiaoFu/使用说明.txt)。
 
 客户端通过 Windows DPAPI 在当前用户账户下加密保存订阅和 WireGuard 配置。请妥善保管原始配置文件。提交问题时，请遮盖订阅地址、节点凭据和个人信息。
 
@@ -65,6 +70,7 @@ v1.0.2 及更早版本请从托盘退出后运行一次新版安装包。使用�
 Windows PowerShell 中可用 .NET Framework C# 编译器重建启动器和辅助程序。订阅辅助程序使用 Go。
 
 ```powershell
+Set-Location .\XiaoFu
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $compiler /nologo /target:winexe /win32icon:cat.ico /reference:System.Management.dll /main:XiaoFu /out:小付VPN.exe Launcher.cs CloseWindow.cs
 & $compiler /nologo /target:winexe /win32icon:cat.ico /out:TunBridge.exe TunBridge.cs

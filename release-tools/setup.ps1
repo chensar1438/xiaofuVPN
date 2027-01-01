@@ -1,6 +1,6 @@
 param([string]$Compiler='ISCC.exe',[string]$Node=(Get-Command node.exe).Source)
 $ErrorActionPreference='Stop'
-$tag=(Get-Content -LiteralPath "$PSScriptRoot\..\VERSION" -Raw).Trim()
+$tag=(Get-Content -LiteralPath "$PSScriptRoot\..\XiaoFu\VERSION" -Raw).Trim()
 if($tag -notmatch '^v\d+\.\d+\.\d+$'){throw 'Invalid VERSION'}
 $signature=Get-AuthenticodeSignature $Node
 if($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike 'CN=OpenJS Foundation,*'){throw 'Use an official signed Node.js build'}

@@ -1,8 +1,8 @@
 'use strict'
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto')
 const assert=require('node:assert/strict')
-const upgrade=require('../upgrade.cjs')
-const updates=require('../updates.cjs')
+const upgrade=require('../XiaoFu/upgrade.cjs')
+const updates=require('../XiaoFu/updates.cjs')
 const home=fs.mkdtempSync(path.join(os.tmpdir(),'xf-upgrade-'))
 const tag='v9.9.9'
 const content=Buffer.from('synthetic fixture')

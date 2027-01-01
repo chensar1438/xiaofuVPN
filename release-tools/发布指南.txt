@@ -1,8 +1,8 @@
 小付 VPN  |  Windows 版发布指南
 
 发布前
-1. 在各版本中保持同一套目录结构。使用源代码仓库时，发布助手位于 release-tools，客户端位于仓库根目录。使用发布工具包时，客户端位于旁边的 XiaoFu 文件夹。
-2. 在 VERSION 文件里填写比上次更高的版本号，例如 v1.1.0。同步更新使用说明和界面版本号，将本次修改提交至仓库。
+1. 在各版本中保持同一套目录结构。使用源代码仓库时，发布助手位于 release-tools，客户端位于仓库的 XiaoFu 目录。使用发布工具包时，客户端位于旁边的 XiaoFu 文件夹。
+2. 在 XiaoFu/VERSION 文件里填写比上次更高的版本号，例如 v1.1.0。同步更新使用说明和界面版本号，将本次修改提交至仓库。
 3. 在安装了 Node.js 22 的 Windows 上双击“制作发布包.cmd”。按回车使用 GitHub。也可在工具目录中直接运行 node publish.cjs --github。
 4. 安装 Inno Setup 7。使用官方签名的 Windows x64 Node.js 22，在仓库根目录运行 .\release-tools\setup.ps1 -Compiler "ISCC.exe"。如编译器没有加入 PATH，请填写完整路径。
 
