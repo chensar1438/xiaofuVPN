@@ -2,13 +2,13 @@
 
 发布前
 1. 在各版本中保持同一套目录结构。使用源代码仓库时，发布助手位于 release-tools，客户端位于仓库根目录。使用发布工具包时，客户端位于旁边的 XiaoFu 文件夹。
-2. 在 VERSION 文件里填写比上次更高的版本号，例如 v1.0.7。同步更新使用说明和界面版本号，将本次修改提交至仓库。
+2. 在 VERSION 文件里填写比上次更高的版本号，例如 v1.1.0。同步更新使用说明和界面版本号，将本次修改提交至仓库。
 3. 在安装了 Node.js 22 的 Windows 上双击“制作发布包.cmd”。按回车使用 GitHub。也可在工具目录中直接运行 node publish.cjs --github。
 4. 安装 Inno Setup 7。使用官方签名的 Windows x64 Node.js 22，在仓库根目录运行 .\release-tools\setup.ps1 -Compiler "ISCC.exe"。如编译器没有加入 PATH，请填写完整路径。
 
 GitHub Releases
-创建与 VERSION 一致的正式版草稿，上传 site 目录的 XiaoFuVPN-Windows-x64-v1.0.7-Setup.exe 与 XiaoFuVPN-Windows-x64-v1.0.7.zip。两个附件须有 GitHub 返回的 SHA-256，下载地址须属于本仓库对应版本。验证后发布为最新正式版。请勿上传用户数据。新版本号必须更高。
-旧客户端识别 ZIP，v1.0.7 起可下载并安装同版 Setup.exe。保持 AppId 和安装包命名不变。
+创建与 VERSION 一致的正式版草稿，上传 site 目录的 XiaoFuVPN-Windows-x64-v1.1.0-Setup.exe 与 XiaoFuVPN-Windows-x64-v1.1.0.zip。两个附件须有 GitHub 返回的 SHA-256，下载地址须属于本仓库对应版本。验证后发布为最新正式版。请勿上传用户数据。新版本号必须更高。
+旧客户端识别 ZIP，v1.1.0 起可下载并安装同版 Setup.exe。保持 AppId 和安装包命名不变。
 
 独立网站（可选）
 使用发布助手时输入自建 HTTPS 公告地址，以 /latest.json 结尾。先上传 ZIP，再发布同一目录的 latest.json。客户端仍可通过自定义公告地址接收此渠道的更新。

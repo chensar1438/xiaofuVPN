@@ -534,7 +534,7 @@ async function state(){
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer')
  if('http://'+req.headers.host!==origin)return res.writeHead(403).end()
- if(req.method==='GET'&&['/cat.ico','/favicon.ico','/fox-v107.ico','/cat.png'].includes(req.url)){
+ if(req.method==='GET'&&['/cat.ico','/favicon.ico','/fox-v110.ico','/cat.png'].includes(req.url)){
   const png=req.url==='/cat.png'
   res.setHeader('Content-Type',png?'image/png':'image/x-icon')
   return res.end(fs.readFileSync(path.join(__dirname,png?'cat.png':'cat.ico')))
