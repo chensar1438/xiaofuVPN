@@ -22,7 +22,7 @@ class Update {
     if(!parent.WaitForExit(45000))return 4;
     closed=true;
     Thread.Sleep(1000);
-    var start=new ProcessStartInfo(file,"/NORESTART /XFUPDATE=1"){
+    var start=new ProcessStartInfo(file,"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /XFUPDATE=1 /DIR=\""+args[3]+"\""){
      WorkingDirectory=home,UseShellExecute=false,CreateNoWindow=true
     };
     using(var setup=Process.Start(start)){

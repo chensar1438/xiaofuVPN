@@ -24,15 +24,19 @@ function releaseNotice(release){
  if(release?.draft!==false||release.prerelease!==false||!Array.isArray(release.assets))throw Error('release')
  const tag=version(release.tag_name)
  if(tag!==release.tag_name)throw Error('tag')
- const name='XiaoFuVPN-Windows-x64-'+tag+'.zip'
- const asset=release.assets.find(item=>item?.name===name&&item.state==='uploaded')
- const hash=/^sha256:([0-9a-f]{64})$/i.exec(asset?.digest)
- if(!hash||!asset.size)throw Error('asset')
- return {product:'XiaoFuVPN',platform:'windows-x64',version:tag,setup:upgrade.installer(release,tag),notes:release.body,file:asset.browser_download_url,sha256:hash[1]}
+ const setup=upgrade.installer(release,tag)
+ if(!setup)throw Error('installer')
+ return {product:'XiaoFuVPN',platform:'windows-x64',version:tag,setup,notes:release.body,file:setup.url,sha256:setup.sha256}
 }
 function parseNotice(info,feed){
  if(!info||typeof info.file!=='string'||info.product!=='XiaoFuVPN'||info.platform!=='windows-x64')throw Error('product')
  const tag=version(info.version)
+ if(feed.href===githubFeed){
+  const setup=info.setup
+  const url='https://github.com/'+repository+'/releases/download/'+tag+'/XiaoFuVPN-Windows-x64-'+tag+'-Setup.exe'
+  if(!setup||setup.url!==url||!Number.isSafeInteger(setup.size)||setup.size<=0||setup.size>200*1024*1024||!/^[a-f0-9]{64}$/i.test(setup.sha256))throw Error('installer')
+  return {version:tag,setup:{url,size:setup.size,sha256:setup.sha256.toUpperCase()},notes:String(info.notes||'').slice(0,1000),url,sha256:setup.sha256.toUpperCase()}
+ }
  const download=new URL(info.file,feed)
  const file='XiaoFuVPN-Windows-x64-'+tag+'.zip'
  const expected=feed.href===githubFeed?'https://github.com/'+repository+'/releases/download/'+tag+'/'+file:new URL('./'+file,feed).href
