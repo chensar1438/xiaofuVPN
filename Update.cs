@@ -22,11 +22,15 @@ class Update {
     if(!parent.WaitForExit(45000))return 4;
     closed=true;
     Thread.Sleep(1000);
-    var start=new ProcessStartInfo(file,"/SILENT /SUPPRESSMSGBOXES /NORESTART /XFUPDATE=1"){
+    var start=new ProcessStartInfo(file,"/NORESTART /XFUPDATE=1"){
      WorkingDirectory=home,UseShellExecute=false,CreateNoWindow=true
     };
     using(var setup=Process.Start(start)){
      setup.WaitForExit();
+     if(setup.ExitCode==2){
+      Process.Start(new ProcessStartInfo(Path.Combine(args[3],"小付VPN.exe")){WorkingDirectory=args[3],UseShellExecute=false});
+      return 0;
+     }
      if(setup.ExitCode!=0)throw new IOException();
     }
    }
