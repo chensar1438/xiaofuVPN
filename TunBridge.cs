@@ -56,8 +56,8 @@ class TunBridge {
     var input=new StreamReader(pipe,Utf8);
     var status=new StreamWriter(pipe,Utf8){AutoFlush=true};
     status.WriteLine("READY");
-    var receive=input.ReadLineAsync();
-    if(!receive.Wait(180000)||String.IsNullOrEmpty(receive.Result))return 0;
+    string config=input.ReadLine();
+    if(String.IsNullOrEmpty(config))return 0;
     var home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"XiaoFuVPN");
     Directory.CreateDirectory(home);
     var start=new ProcessStartInfo(exe,"-d \""+home+"\" -f -"){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Dir,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
@@ -66,7 +66,7 @@ class TunBridge {
       DataReceivedEventHandler forward=(s,e)=>{if(e.Data!=null)try{lock(status){status.WriteLine(e.Data);}}catch{}};
       core.OutputDataReceived+=forward;core.ErrorDataReceived+=forward;
       core.BeginOutputReadLine();core.BeginErrorReadLine();
-      byte[] bytes=Utf8.GetBytes(receive.Result);
+      byte[] bytes=Utf8.GetBytes(config);
       core.StandardInput.BaseStream.Write(bytes,0,bytes.Length);
       core.StandardInput.Close();Array.Clear(bytes,0,bytes.Length);
       var stop=input.ReadLineAsync();

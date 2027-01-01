@@ -12,4 +12,9 @@ _worker.js
 *.dpapi
 proxy-owner.json
 *.tmp
-
+*.conf
+quota.json
+update-state.json
+release-tools/publish-settings.json
+release-tools/site/
+release-tools/build-*/

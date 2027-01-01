@@ -49,10 +49,63 @@ async function download(u,cancel,legacy){
  }
  fail('订阅多次跳转，请重新复制订阅地址。')
 }
-async function receive(s,cancel){
+function wireguard(text,filename){
+ const net=require('node:net'),fields=Object.create(null)
+ let section=''
+ const invalid=()=>fail('WireGuard 配置不完整或字段无效，请检查地址、端口和密钥。')
+ for(const raw of text.split('\n')){
+  const line=raw.replace(/[#;].*$/,'').trim()
+  if(!line)continue
+  if(/^\[interface\]$/i.test(line)&&!section){section='interface';continue}
+  if(/^\[peer\]$/i.test(line)){
+   if(section!=='interface')fail('请导入只有一个 Peer 的 WireGuard 客户端配置。')
+   section='peer';continue
+  }
+  const m=/^(\w+)\s*=\s*(.+)$/.exec(line)
+  if(!section||!m)invalid()
+  const k=m[1].toLowerCase(),v=m[2].trim()
+  if(['preup','postup','predown','postdown'].includes(k))fail('为保障安全，请移除配置中的脚本命令。')
+  const keys=section==='interface'?['address','dns','mtu','privatekey','listenport','table','fwmark','saveconfig']:['publickey','presharedkey','endpoint','allowedips','persistentkeepalive']
+  if(!keys.includes(k))fail('此文件含有不支持的 WireGuard 扩展参数。')
+  if(fields[k]&&!['address','dns','allowedips'].includes(k))invalid()
+  fields[k]=fields[k]?fields[k]+','+v:v
+ }
+ const items=k=>(fields[k]||'').split(/\s*,\s*/).filter(Boolean)
+ const key=k=>{
+  const v=fields[k]
+  if(!/^[\w+/]{43}=$/.test(v)||Buffer.from(v,'base64').toString('base64')!==v||/^A+=/.test(v))invalid()
+  return v
+ }
+ const endpoint=/^(?:\[([:\da-f.]+)\]|([a-z0-9.-]+)):(\d{1,5})$/i.exec(fields.endpoint||'')
+ if(!endpoint||endpoint[1]&&!net.isIPv6(endpoint[1])||!+endpoint[3]||+endpoint[3]>65535)invalid()
+ const n={type:'wireguard',name:'XF0',server:endpoint[1]||endpoint[2],port:+endpoint[3],udp:true,
+  'private-key':key('privatekey'),'public-key':key('publickey')}
+ if(fields.presharedkey)n['pre-shared-key']=key('presharedkey')
+ const allowed=items('allowedips')
+ if(!allowed.includes('0.0.0.0/0'))fail('此配置仅允许部分目的地或仅支持 IPv6。请选择含 0.0.0.0/0 的全隧道配置。')
+ for(const addr of items('address')){
+  const [ip,prefix,extra]=addr.split('/'),family=net.isIP(ip),field=family===4?'ip':'ipv6'
+  if(!family||extra!==undefined||prefix!==undefined&&(!/^\d+$/.test(prefix)||+prefix>(family===4?32:128)))invalid()
+  if(family===6&&!allowed.includes('::/0'))continue
+  if(n[field])fail('每个协议族仅支持一个 WireGuard 接口地址。')
+  n[field]=ip
+ }
+ if(!n.ip)invalid()
+ for(const [k,name,min] of [['mtu','mtu',576],['persistentkeepalive','persistent-keepalive',0]]){
+  if(!fields[k])continue
+  if(!/^\d+$/.test(fields[k])||+fields[k]<min||+fields[k]>65535)invalid()
+  n[name]=+fields[k]
+ }
+ const dns=items('dns').filter(ip=>net.isIPv4(ip)||n.ipv6&&net.isIPv6(ip))
+ if(dns.length){n.dns=dns;n['remote-dns-resolve']=true}
+ const label=path.basename(filename||'','.conf').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,40)||'WireGuard'
+ return {nodes:[{label,n}],usage:{},rules:[],updated:Date.now(),wg:true}
+}
+async function receive(s,cancel,filename){
  s=s.trim().replace(/[\u200b-\u200d\ufeff]/g,'')
  if(!s)fail('请粘贴订阅链接，或选择本地订阅文件。')
  if(Buffer.byteLength(s)>2000000)fail('订阅超过 2 MB，请缩小文件。')
+ if(/^\s*\[interface\]\s*(?:[#;].*)?$/im.test(s)||/\.conf$/i.test(filename||'')&&!/^(https:|proxies:|[{\[]|[a-z0-9]+:\/\/)/i.test(s))return wireguard(s,filename)
  let info={},body=s,pilot=false,legacy=false
  const match=s.match(/^\[.*?\]\((https:\/\/[^\s]+)\)$/i)
  if(match)s=match[1]

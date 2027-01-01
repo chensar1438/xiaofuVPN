@@ -2,7 +2,7 @@
 
 # 小付 VPN
 
-面向 Windows x64 的桌面代理客户端，基于 [Mihomo](https://github.com/MetaCubeX/mihomo) 构建。你可以在同一个窗口管理多份订阅，比较线路延迟，并查看哪些应用正在使用代理流量。
+面向 Windows x64 的桌面代理客户端，基于 [Mihomo](https://github.com/MetaCubeX/mihomo) 构建。你可以在同一个窗口管理多份订阅和 WireGuard 配置，比较线路延迟，并查看哪些应用正在使用代理流量。
 
 **[下载 Windows 客户端](https://github.com/chensar1438/xiaofuVPN/releases/latest)**　·　[使用说明](使用说明.txt)　·　[反馈问题](https://github.com/chensar1438/xiaofuVPN/issues)
 
@@ -11,8 +11,8 @@
 请准备 Windows x64、[Node.js 22](https://nodejs.org/en/download)、Microsoft Edge 和 Windows PowerShell。客户端需自行导入节点或订阅。
 
 1. 在正式版的 **Assets** 里下载文件名以 `XiaoFuVPN-Windows-x64-` 开头的 ZIP，完整解压，双击 **小付VPN.exe**。
-2. 打开「订阅」，粘贴 HTTPS 订阅地址或选择本地文件。勾选「记住新订阅」后，下次启动会自动恢复。
-3. 在线路页选择「自动选择」或指定线路。打开「日常上网」，点击「连接」。需要接管更多应用时，可以启用「虚拟网卡」并确认 Windows 授权。
+2. 打开「订阅」，粘贴 HTTPS 订阅地址，或选择本地订阅文件、WireGuard `.conf` 文件。导入成功后自动加密保存。
+3. 在线路页选择「自动选择」或指定线路。打开「日常上网」，点击「连接」。需要接管更多应用时，选择「虚拟网卡」。启动时 Windows 会为 TunBridge.exe 请求管理员授权，取消后仍可使用系统代理。
 
 关闭窗口后，程序会留在系统托盘。点击托盘图标可返回主窗口，右键选择「退出小付 VPN」即可停止内核并退出。
 
@@ -24,13 +24,18 @@
 | 虚拟网卡 | 游戏或忽略系统代理的应用 | 通过 TUN 接管流量，需要管理员授权 |
 | 本地端口 | 已支持自定义代理的工具 | 两个开关都关闭时，在本机提供代理端口 |
 
-使用「按规则分流」时，可把指定应用设为直连。修改后重新连接生效。直连应用使用本机网络出口。
+使用「按规则分流」时，默认让局域网 IPv4、国内常用域名及已识别的国内 IP 直连，其余流量走所选线路。升级后旧版的应用直连名单不再生效。
+
+## WireGuard
+
+支持单个 Peer、包含 IPv4 默认路由 `0.0.0.0/0` 的标准客户端配置。请先在其他客户端停用同一隧道。需要固定出口时，直接选择该线路。需要自动选择或故障转移时，在「订阅 → 同时使用其他线路」添加备用订阅，再到「线路」选择策略。切换线路可能改变出口 IP。
 
 ## 线路与用量
 
-- **延迟检测**　启动时自动检测当前记住的订阅。检测完成后按延迟从低到高排列，也可手动复测。测量的是通过线路访问测试站的 HTTPS 响应时间。首站未通过时，会换用备用站并标注来源。
+- **延迟检测**　启动时自动检测当前订阅。检测完成后按延迟从低到高排列，也可手动复测。测量的是通过线路访问测试站的 HTTPS 响应时间。首站未通过时，会换用备用站并标注来源。
 - **自动选择**　优先考虑探测失败次数较少的线路，再比较延迟中位数和抖动。故障转移遵循订阅原顺序。
 - **省流选线**　默认开启。线路正常时暂停定时探测，连续出现连接错误时复核并尝试切换。
+- **套餐余额**　普通订阅显示服务商返回的额度快照。WireGuard 按本机观察到的收发量估算剩余额度，可根据服务商面板手动校准。
 - **流量统计**　首页分别显示代理和直连用量估算，以及近 60 秒代理用量最高的应用。短连接可能漏计，套餐扣量以服务商为准。
 
 | 线路标记 | 含义 |
@@ -45,7 +50,7 @@
 
 支持 HTTPS 订阅、Clash / Mihomo YAML 和 JSON、Base64 订阅，以及 VLESS、VMess、Trojan、Shadowsocks 分享链接。每份订阅最多读取 100 条兼容线路。具体协议限制见[使用说明](使用说明.txt)。
 
-新订阅默认仅供本次使用。选择记住后，客户端通过 Windows DPAPI 在本地加密保存订阅。提交问题时，请遮盖订阅地址、节点凭据和个人信息。
+客户端通过 Windows DPAPI 在当前用户账户下加密保存订阅和 WireGuard 配置。请妥善保管原始配置文件。提交问题时，请遮盖订阅地址、节点凭据和个人信息。
 
 ## 获取更新
 
@@ -60,7 +65,7 @@ Windows PowerShell 中可用 .NET Framework C# 编译器重建启动器和辅助
 
 ```powershell
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $compiler /nologo /target:winexe /win32icon:cat.ico /out:小付VPN.exe Launcher.cs
+& $compiler /nologo /target:winexe /win32icon:cat.ico /reference:System.Management.dll /main:XiaoFu /out:小付VPN.exe Launcher.cs CloseWindow.cs
 & $compiler /nologo /target:winexe /win32icon:cat.ico /out:TunBridge.exe TunBridge.cs
 & $compiler /nologo /target:winexe /reference:System.Management.dll /out:CloseWindow.exe CloseWindow.cs
 go build -trimpath -ldflags "-s -w" -o subscription.exe subscription.go

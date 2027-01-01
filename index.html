@@ -1,68 +1,90 @@
 <!doctype html><html lang="zh-CN"><meta charset=utf-8><link rel="icon" type="image/x-icon" href="/cat.ico"><link rel="apple-touch-icon" href="/cat.png"><title>小付 VPN</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(#f7f9fe 55%,#e7f2ff);font:14px "Microsoft YaHei UI",sans-serif;color:#203047;min-width:610px;height:100vh;display:flex}button,input,textarea{font:inherit}button{cursor:pointer;border:0;background:transparent;color:inherit;border-radius:13px;padding:10px 14px}button:hover{background:#deedff}button:disabled{opacity:.5;cursor:wait}nav{width:86px;background:#dae3ef77;display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}nav button{width:72px;font-size:13px;padding:9px 0}nav svg{width:23px;height:23px;display:block;margin:0 auto 6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav .chosen,.on{color:#006ba8;background:#c5e3ff}main{flex:1;min-width:0;overflow:auto;padding:0 20px 92px}header{height:72px;display:flex;align-items:center;justify-content:space-between;font-size:23px}header span{font-size:13px;color:#667991}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.box,.node{border:1px solid #dce3ee;background:#f0f3f9ed;border-radius:16px;padding:17px;min-width:0;overflow-wrap:anywhere}.line{display:flex;align-items:center;justify-content:space-between;gap:8px}.chart{height:clamp(150px,30vh,240px);position:relative;margin-bottom:14px;overflow:hidden;background:linear-gradient(#f2f5fb,#ebf2fa)}.chart svg{position:absolute;bottom:0;left:0;width:100%;height:75%}small,p{color:#65758e;font-size:12px;line-height:1.7}small{display:block;margin-top:6px}b{font-weight:600}section[hidden]{display:none}footer{position:fixed;bottom:0;left:86px;right:0;display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:#e8f2fdf5;gap:10px}#msg{font-size:13px;overflow-wrap:anywhere}.blue{background:linear-gradient(120deg,#258acc,#0869ac);color:white;box-shadow:0 5px 12px #1263a333;padding:13px 22px;white-space:nowrap}.blue:hover{background:#075991}.switch{width:45px;height:27px;border-radius:20px;background:#d8dfe9;padding:4px;flex-shrink:0}.switch:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:white}.switch.on{background:#0679b6}.switch.on:before{margin-left:auto}label{display:block;padding:9px 0;cursor:pointer}input{accent-color:#0079b3;margin-right:9px}#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.node{text-align:left;min-height:106px;padding:12px}.node.on{background:#d4eaff;border-color:#067ab9}.node small{margin-top:15px}textarea{width:100%;border:1px solid #bbcfe6;border-radius:12px;padding:12px;margin:12px 0;resize:vertical}#history{white-space:pre-wrap;line-height:2;color:#50637d}.link{color:#056ba7}.stack{display:grid;gap:12px}.number{font-size:20px;display:block;margin:8px 0}.ring{border-radius:50%;width:45px;height:45px;background:conic-gradient(#157cbd 50%,#8bcedb 0);display:grid;place-items:center}.ring:after{content:'';width:31px;height:31px;border-radius:50%;background:#f0f3f9}
-
-body{background:#f4f7fb;color:#162f43;font-family:"Microsoft YaHei UI",sans-serif}
-nav{background:#fff;border-right:1px solid #e4ebf2;padding-top:20px;gap:13px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f4f7fb;font:14px "Microsoft YaHei UI",sans-serif;color:#162f43;min-width:610px;height:100vh;display:flex}
+button,input,textarea{font:inherit}
+button{cursor:pointer;border:0;background:transparent;color:inherit;border-radius:13px;padding:10px 14px}
+button:disabled{opacity:.5}
+nav{width:86px;background:#fff;border-right:1px solid #e4ebf2;display:flex;flex-direction:column;align-items:center;gap:13px;padding:20px 0 18px;flex-shrink:0}
+nav button{width:72px;font-size:13px;padding:9px 0}
+nav svg{width:23px;height:23px;display:block;margin:0 auto 6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav .chosen,.on{color:#00766e;background:#ddf5ee}
-.brand{width:43px;height:43px;border-radius:15px;background:linear-gradient(135deg,#1aaf99,#005a63);display:grid;place-items:center;margin-bottom:10px;box-shadow:0 6px 18px #008e7925}
-.brand svg{width:31px;height:31px;margin:0;color:#fff}
-main{padding:0 24px 90px}
+main{flex:1;min-width:0;overflow:auto;padding:0 24px 102px}
+header,.line,footer{display:flex;align-items:center;justify-content:space-between}
 header{font-size:21px;font-weight:600;height:70px}
-header span{background:#e7eef4;border-radius:20px;padding:6px 13px;font-weight:400}
+header span{font-size:13px;color:#667991;background:#e7eef4;border-radius:20px;padding:6px 13px;font-weight:400}
 header span.live{background:#d4f4eb;color:#046a61}
-.box,.node{background:white;border-color:#e0e8ee;box-shadow:0 3px 7px #213c5405}
-.chart{color:#fff;background:linear-gradient(110deg,#0b3046,#09616b 65%,#149281);border:0;height:clamp(156px,29vh,235px);padding:20px 23px;border-radius:22px}
+.grid,.stack{display:grid;gap:12px}
+.grid{grid-template-columns:1fr 1fr}
+.box,.node{border:1px solid #e0e8ee;background:white;box-shadow:0 3px 7px #213c5405;border-radius:16px;padding:17px;min-width:0;overflow-wrap:anywhere}
+.line{gap:8px}
+small,p{color:#65758e;font-size:12px;line-height:1.7}
+small{display:block;margin-top:6px}
+b{font-weight:600}
+footer{position:fixed;bottom:0;left:86px;right:0;gap:10px;z-index:4;background:#fff;border-top:1px solid #e2e9ed;padding:13px 24px}
+#msg{font-size:13px;overflow-wrap:anywhere;color:#496076;flex:1}
+.blue{color:white;padding:13px 22px;white-space:nowrap}
+.switch{width:45px;height:27px;border-radius:20px;background:#d8dfe9;padding:4px;flex-shrink:0}
+.switch:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:white}
+.switch.on:before{margin-left:auto}
+label{display:block;padding:9px 0;cursor:pointer}
+input{margin-right:9px;accent-color:#00897b}
+textarea{width:100%;border:1px solid #bbcfe6;border-radius:12px;padding:12px;margin:12px 0 8px;resize:vertical}
+.ring{border-radius:50%;width:45px;height:45px;background:conic-gradient(#157cbd 50%,#8bcedb 0);display:grid;place-items:center}
+.ring:after{content:'';width:31px;height:31px;border-radius:50%;background:white}
+.chart{position:relative;margin-bottom:14px;overflow:hidden;color:#fff;background:linear-gradient(110deg,#0b3046,#09616b 65%,#149281);border:0;height:clamp(156px,29vh,235px);padding:20px 23px;border-radius:22px}
+.chart svg{position:absolute;bottom:0;left:0;width:100%}
 .chart svg.land{width:65%;height:100%;right:0;left:auto;opacity:.82}
 .chart .line,.hero{position:relative;z-index:1}
 .hero{margin-top:15px;max-width:68%}.hero b{display:block;font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hero small{color:#c6eee9}
 .chart svg.graph{height:28%}
 #speed{background:#073f53c9;padding:4px 9px;border-radius:10px;font-size:12px;color:#e7fffc;font-variant-numeric:tabular-nums}
-footer{background:#fff;border-top:1px solid #e2e9ed;padding:13px 24px}
 .blue,.blue:hover{background:#007e73;box-shadow:0 5px 13px #00766a26;font-weight:600}
-#go{min-width:145px}.switch.on{background:#00897b}.link,a{color:#007a72}input{accent-color:#00897b}
+#go{min-width:145px}.switch.on{background:#00897b}.link,a{color:#007a72}
 .node.on{background:#e1f7f0;border-color:#008679}button:hover{background:#e6f4f1}
-.ring:after{background:white}#msg{color:#496076}
 @media(max-height:620px){header{height:56px}.chart{height:144px}.box:not(.chart){padding:12px}label{padding:6px 0}}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #62d2c6;outline-offset:2px}
-nav{flex-shrink:0}main{padding-bottom:102px}#cards{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px}
+#cards{display:grid;margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px}
 .nodewrap{position:relative;min-width:0;display:flex}
-.node{width:100%;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.node{text-align:left;padding:12px;width:100%;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
 .node strong{font-size:14px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-right:23px;overflow-wrap:anywhere}
 .node small{margin:0}.fav{position:absolute;right:5px;top:5px;color:#768797;font-size:21px;line-height:1;padding:8px}.fav.active{color:#db8314}
 .flex{display:flex;flex-wrap:wrap;align-items:center;gap:7px}.flex input,.flex select,select{min-width:0;background:white;border:1px solid #d5e2e9;padding:9px 11px;color:#274055;border-radius:10px;font:inherit}
 #search{flex:1;min-width:125px}#report{font-size:13px;min-height:20px;margin:11px 0;color:#27655f}.bar{position:sticky;top:0;padding:8px 0 11px;background:#f4f7fb;z-index:2}
 .fine{font-size:12px;color:#5f778b}.bar button{padding:10px 12px}.subtle{background:#e3efef;color:#006b60}.bad{color:#b44b33}.fast{color:#007d63}
-#cancel{background:#fee9e2;color:#a13925;white-space:nowrap}footer{z-index:4}#msg{flex:1}.loading{color:#ad6419}#stored{font-size:12px;color:#007e73}.empty{grid-column:1/-1;text-align:center;padding:28px}
-#history{margin-top:12px;font-size:13px}#exit{margin-top:auto;color:#64798a}
-#source{font-family:inherit;line-height:1.55}#source.mask{-webkit-text-security:disc}#source::placeholder{-webkit-text-security:none}#modeHelp{max-width:95%}
-[hidden]{display:none!important}
+#cancel{background:#fee9e2;color:#a13925;white-space:nowrap}.empty{grid-column:1/-1;text-align:center;padding:28px}
+#exit{margin-top:auto;color:#64798a}
+#source{line-height:1.55}#source.mask{-webkit-text-security:disc}#source::placeholder{-webkit-text-security:none}
 details{margin-top:12px}summary{cursor:pointer;font-weight:600}summary:focus-visible{outline:3px solid #62d2c6;outline-offset:3px}
-#history{max-height:200px;overflow:auto;background:#f4f7fb;border-radius:10px;padding:9px 12px}
+#history{white-space:pre-wrap;line-height:2;color:#50637d;margin-top:12px;font-size:13px;max-height:200px;overflow:auto;background:#f4f7fb;border-radius:10px;padding:9px 12px}
 .profileRow{margin-top:10px}.profileRow select{flex:1;width:0;text-overflow:ellipsis}
 #profilesTitle{display:flex;align-items:baseline;gap:10px}#count{margin:10px 0 0;font-size:14px;font-weight:600}
-#removeProfile:hover{background:#fff0ed}#source{margin-bottom:8px}#reason:not(:empty){margin-bottom:10px}
-#stored,#importHint{font-size:12px;line-height:1.6}#importHint{color:#526d7c}.stack{grid-template-columns:minmax(0,1fr)}
-#addProfile{flex-shrink:0}#newKeep{padding:0;font-size:13px}#newKeep small{margin:3px 0 0}#currentSource{max-width:225px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:2px 0 0}
-button:disabled,select:disabled{cursor:not-allowed}#save:disabled{cursor:not-allowed}#profiles:disabled{opacity:.75}
+#removeProfile:hover{background:#fff0ed}#reason:not(:empty){margin-bottom:10px}
+#importHint{font-size:12px;line-height:1.6;color:#526d7c}.stack{grid-template-columns:minmax(0,1fr)}
+#addProfile{flex-shrink:0}#currentSource{max-width:225px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:2px 0 0}
+button:disabled,select:disabled{cursor:not-allowed}#profiles:disabled{opacity:.75}
 
 .bar>.line{flex-wrap:wrap}.bar>.line .flex{gap:4px}.bar #report{margin:5px 0 10px}.node .fast{overflow-wrap:anywhere;max-width:100%}
 
-.bar>.line>.flex{flex-wrap:wrap;justify-content:flex-end}.bar>.line button{padding:9px 10px}#meterBox{margin:12px 0 0}#meterApps{overflow-wrap:anywhere}
+.bar>.line>.flex{flex-wrap:wrap;justify-content:flex-end}.bar>.line button{padding:9px 10px}#meterApps{overflow-wrap:anywhere}
 
 .economy{margin-bottom:12px}
 #saverBox .saveToggle{display:flex;align-items:center;gap:6px;color:#08765d;font-size:13px;padding:5px 8px;background:#e4f6f0;border-radius:10px}
 #meterBox{border-top:1px solid #e8eff3;padding-top:10px;margin-top:11px}
-.meterRow{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;gap:12px;align-items:center;min-height:36px;font-size:13px}
+.meterRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;min-height:36px;font-size:13px}
 .meterRow span{overflow-wrap:anywhere}.meterRow small{margin:0;font-variant-numeric:tabular-nums}
-.meterRow button,#bypassApps button{background:#e8f4f3;padding:6px 9px;border-radius:9px;font-size:12px}
 #meterLeader{color:#216a61;font-size:13px}
-#bypassApps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
-.bypassForm{margin-top:14px;border-top:1px solid #e8eff3;padding-top:12px;flex-wrap:wrap}
-#processName{width:220px;margin:0;font-size:13px}
-#policyTip{color:#79542e}#meterNote,#allBytes{font-size:12px}
-
-[hidden]{display:none!important}
+#quotaBox{margin-top:12px;padding:14px 18px}
+#quotaText{font-variant-numeric:tabular-nums;font-size:16px;color:#086f63}
+#quotaBar{display:block;width:100%;height:6px;border:0;border-radius:6px;overflow:hidden;margin-top:10px}
+#quotaBar::-webkit-progress-bar{background:#e9eff4}
+#quotaBar::-webkit-progress-value{background:#11a686;border-radius:6px}
+#quotaForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin:12px 0 4px}
+#quotaForm input{width:100%;margin:5px 0 0}
+#quotaForm label{display:block;font-size:12px;padding:0}
+#partnerRow{margin-top:10px}
+#partner{max-width:65%}
 #releaseBanner{padding:14px 17px;background:#e1f5f0;border:1px solid #b8e2da;color:#155c52;margin-bottom:12px;border-radius:16px}
 #releaseNotes{display:block;max-height:90px;overflow:auto;white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
 #releaseBanner a{display:inline-block;background:#067b70;color:white;text-decoration:none;padding:9px 15px;border-radius:11px;font-weight:600}
@@ -95,23 +117,29 @@ button:disabled,select:disabled{cursor:not-allowed}#save:disabled{cursor:not-all
 <div class="hero"><b id="hero"></b><small id="tip"></small></div>
 <svg class="graph" viewBox="0 0 600 120" preserveAspectRatio="none"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#248ece" stop-opacity=".38"/><stop offset="1" stop-color="#248ece" stop-opacity=".04"/></linearGradient></defs><path id="area" fill="url(#fill)"/><path id="wave" fill="none" stroke="#72edd3" stroke-width="2.2"/></svg></div>
 <div class="grid"><div class="box line"><div>日常上网<small>系统代理 · 浏览器等应用</small></div><button aria-label="系统代理" id="system" class="switch" onclick="toggleKind('system')"></button></div>
-<div class="box line"><div>虚拟网卡<small>TUN · 开启时申请权限</small></div><button aria-label="虚拟网卡" id="tun" class="switch" onclick="toggleKind('tun')"></button></div>
-<div class="box">哪些流量走代理<div id="modes"></div><small id="rule"></small></div>
+<div class="box line"><div>虚拟网卡<small><span id="tunStatus">TUN · 启动时申请权限</span></small></div><button aria-label="虚拟网卡" id="tun" class="switch" onclick="toggleKind('tun')"></button></div>
+<div class="box">哪些流量走代理<div id="modes"></div><small id="modeHelp"></small></div>
 <div class="stack"><div class="box">当前线路 <button style="padding:0" class="link" onclick="page(1)">换线路 ›</button><small id="now"></small></div>
 <div class="box line"><div class="ring" id="ring"></div><div>本次代理估算<small id="traffic"></small></div></div></div></div>
+<div class="box" id="quotaBox" hidden>
+<div class="line"><b id="quotaText"></b><button class="link" id="calibrate" onclick="editQuota()">校准用量</button></div>
+<progress id="quotaBar" value="0" max="1" aria-label="剩余流量占比"></progress>
+<small id="quotaDetail"></small>
+<form id="quotaForm" hidden onsubmit="saveQuota(event)">
+<label>月额度 (GB)<input id="cap" type="number" required min="0.001" step="any"></label>
+<label>本月已用 (GB)<input id="used" required type="number" min="0" step="any"></label>
+<label>每月重置日<input id="day" type="number" required min="1" max="31"></label>
+<button class="blue">保存</button></form></div>
 <div class="box economy" id="saverBox" hidden>
 <div class="line"><div><strong>省流选线</strong><small id="saving"></small></div><label class="saveToggle"><input type="checkbox" id="economy" onchange="act('economy',{enabled:this.checked})">开启</label></div>
 <details id="meterBox"><summary id="meterSummary">省流设置</summary>
 <div id="meterApps"></div>
 <small id="allBytes"></small>
 <small id="meterNote">按本次代理用量排序，短连接可能漏计。套餐实际扣量以服务商为准。</small>
-<div class="line bypassForm"><strong>应用直连</strong><div class="flex"><input id="processName" placeholder="应用进程名，如 steam.exe" maxlength="96" aria-label="应用进程名" spellcheck="false"><button id="addDirect" class="subtle" onclick="appRoute(el('processName').value,true)">添加</button></div></div>
-<div id="bypassApps"></div>
-<small id="directHint">可从用量列表选择应用，或手动输入进程名。</small><small id="policyTip"></small>
 </details><small id="meterLeader"></small>
 </div>
 <details class="box"><summary>连接诊断与运行记录</summary>
-<small>小付 VPN · <span id="diagVersion">v1.0.0</span></small>
+<small>小付 VPN · <span id="diagVersion">v1.0.2</span></small>
 <small id="diag"></small><small id="proxyInfo"></small><small id="trayTip"></small>
 <div id="history" aria-label="运行记录"></div></details></section>
 <section hidden>
@@ -136,16 +164,17 @@ button:disabled,select:disabled{cursor:not-allowed}#save:disabled{cursor:not-all
 <button class="bad" id="removeProfile" onclick="clearProfile()">删除当前订阅</button></div>
 <div id="count"></div><small id="plan"></small><small id="lastUpdate"></small>
 <small id="disconnectHint" hidden>请先断开连接，再切换、删除、更新或添加订阅。</small>
-<div class="line" id="savedRow" hidden><label><input type="checkbox" id="save" onchange="setKeep()">记住当前订阅</label><span id="stored"></span></div>
-<div id="autoSettings" class="line" hidden><span>断开时自动更新当前订阅</span><select id="hours" onchange="setKeep()"><option value="0">手动更新</option><option value="6">每 6 小时</option><option value="12">每 12 小时</option><option value="24">每天</option></select></div>
-<small id="saveNote" hidden>取消勾选只移除这份订阅的加密副本，本次仍可使用。</small></div>
+<div id="partnerRow" hidden><div class="line"><b>同时使用其他线路</b><select id="partner" aria-label="备用订阅" onchange="act('partner',{id:this.value})"></select></div>
+<small>故障转移优先使用 WireGuard。自动选择会比较所有候选线路，出口 IP 可能改变。</small></div>
+<div id="autoSettings" class="line" hidden><span>断开时自动更新当前订阅</span><select id="hours" onchange="act('prefs',{hours:+this.value})"><option value="0">手动更新</option><option value="6">每 6 小时</option><option value="12">每 12 小时</option><option value="24">每天</option></select></div>
+</div>
 <div class="box"><div class="line"><b>添加订阅或节点</b><button class="link" id="chooseFile" onclick="el('file').click()">选择文件</button></div><input hidden type="file" id="file" accept=".txt,.yaml,.yml,.json,.conf">
-<small>支持任意服务商的 HTTPS 订阅、Clash YAML/JSON、Base64，以及 VLESS（含 Reality）、Trojan、VMess 和 SS 节点。</small>
+<small>支持 WireGuard .conf 文件、HTTPS 订阅、Clash YAML/JSON、Base64，以及 VLESS（含 Reality）、Trojan、VMess 和 SS 节点。</small>
 <textarea class="mask" id="source" rows="3" spellcheck="false" autocomplete="off" aria-label="订阅链接或节点内容" placeholder="在这里粘贴订阅链接或节点内容"></textarea>
-<div id="reason" role="alert" class="bad"></div><div class="line"><label id="newKeep"><input type="checkbox" id="saveNew">记住新订阅<small id="importHint">勾选后由 Windows 加密保存。重复链接会更新原订阅。</small></label><button class="blue" id="addProfile" onclick="importNow()">导入并选线路</button></div>
+<div id="reason" role="alert" class="bad"></div><div class="line"><small id="importHint">自动保存到当前 Windows 账户，使用系统加密保护。</small><button class="blue" id="addProfile" onclick="importNow()">导入并选线路</button></div>
 </div>
 <div class="box" id="updateCard">
-<div class="line"><div><b>客户端更新</b>　<span id="currentVersion">v1.0.0</span></div><button class="subtle" id="checkUpdates" onclick="releaseAction('releaseCheck')">检查更新</button></div>
+<div class="line"><div><b>客户端更新</b>　<span id="currentVersion">v1.0.2</span></div><button class="subtle" id="checkUpdates" onclick="releaseAction('releaseCheck')">检查更新</button></div>
 <small id="releaseStatus" role="status"></small>
 <div class="line"><label><input id="releaseAuto" type="checkbox" onchange="releaseAction('releaseAuto',{enabled:this.checked})">每天自动检查一次</label><button class="link" onclick="el('updater').open=!el('updater').open">更新地址</button></div>
 <details id="updater"><summary>接收发布提醒</summary><small>默认检查 GitHub 正式版。可改用可信的 HTTPS 公告地址，下载由你确认。</small>
@@ -170,7 +199,7 @@ function page(i){
  document.querySelector('main').scrollTop=0
 }
 page(0)
-let desc={rule:'局域网、国内常用域名及国内 IP 直连',global:'全部代理请求走所选节点',direct:'全部直连，不经过节点'}
+const desc={rule:'局域网、国内常用域名及国内 IP 直连',global:'全部代理请求走所选节点',direct:'全部直连，不经过节点'}
 for(let [i,m] of ['rule','global','direct'].entries()){
  const l=document.createElement('label'),radio=document.createElement('input')
  radio.type='radio';radio.name='mode';radio.id=m;radio.onchange=()=>act('set',{mode:m})
@@ -178,100 +207,101 @@ for(let [i,m] of ['rule','global','direct'].entries()){
 }
 function fmt(v){let i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+['B','KB','MB','GB','TB'][i]}
 function write(id,s){const node=el(id);if(node.textContent!==s)node.textContent=s}
-function chosen(d){return d.selected===-1?'自动选择':d.selected===-2?'故障转移':d.names[d.selected]||'尚未导入'}
+function chosen(d,i=d.selected){return i===-1?'自动选择':i===-2?'故障转移':d.names[i]||'尚未导入'}
 let listKey=''
 function importStats(d){return d.names.length+' 条线路'+(d.skipped?' · '+d.skipped+' 条格式不支持或参数不全':'')+(d.truncated?' · 超出上限 '+d.truncated+' 条':'')}
 function drawProfiles(d){
  const profiles=d.profiles||[],has=profiles.length>0,locked=working||d.busy,online=!!d.since
- const select=el('profiles'),save=el('save'),hours=el('hours')
- const signature=JSON.stringify(profiles)
+ const select=el('profiles'),hours=el('hours')
+ const signature=JSON.stringify([d.profileId,profiles])
  if(signature!==listKey){
   listKey=signature
-  select.replaceChildren(...profiles.map((p,i)=>{
-   const opt=document.createElement('option')
-   opt.value=p.id
-   opt.textContent=(i+1)+'. '+(p.name||'未命名订阅')+' · '+p.count+' 条 · '+(p.remember?'已保存':'临时')
-   return opt
-  }))
+  const option=(p,i)=>new Option((i+1)+'. '+p.name+' · '+p.count+' 条',p.id)
+  select.replaceChildren(...profiles.map(option))
+  const candidates=profiles.filter(p=>p.id!==d.profileId)
+  el('partner').replaceChildren(new Option('仅使用当前 WireGuard',''),...candidates.map(p=>new Option(p.name+' · '+p.count+' 条',p.id)))
+  el('quotaForm').hidden=true
  }
  if(!locked||!data.names){
+  el('partner').value=d.partner||''
   if(has&&select.value!==d.profileId)select.value=d.profileId
-  if(has||data.profileId)save.checked=!!d.remember
   if(hours.value!==String(d.refreshHours||0))hours.value=d.refreshHours||0
  }
- el('profileRow').hidden=el('savedRow').hidden=el('saveNote').hidden=!has
+ el('profileRow').hidden=!has
  el('updateProfile').hidden=!has||!d.refresh
  el('disconnectHint').hidden=!online
  for(const id of ['profiles','removeProfile','updateProfile','chooseFile','addProfile'])el(id).disabled=locked||online
  el('source').readOnly=locked
- save.disabled=hours.disabled=locked
- el('saveNew').disabled=locked||online
+ hours.disabled=locked
+ el('partnerRow').hidden=!d.wg||profiles.length<2
+ el('partner').disabled=locked||online
  write('totalProfiles','共 '+profiles.length+' 份')
  write('count',has?importStats(d):'还没有订阅，可在下方添加。')
- const f=d.usage||{}
- write('plan',has?(f.total!=null&&f.upload!=null&&f.download!=null?'剩余 '+fmt(Math.max(0,f.total-f.upload-f.download))+' / '+fmt(f.total):'订阅未提供流量额度')+(f.expire?' · 到期 '+new Date(f.expire*1000).toLocaleDateString():''):'')
+ paintQuota(d,has)
  write('lastUpdate',has&&d.updated?'上次更新 '+new Date(d.updated).toLocaleString()+' · '+(d.rules?d.rules+' 条分流规则':'本地默认规则'):'')
  write('currentSource',has?d.provider:'')
  el('currentSource').hidden=!has
- el('autoSettings').hidden=!(has&&d.remember&&d.refresh)
- write('stored',has?(d.remember?'已加密保存':'仅本次使用'):'')
+ el('autoSettings').hidden=!(has&&d.refresh)
+ write('tunStatus',d.tunReady?'TUN · 已授权':'TUN · 连接时需授权')
+}
+function paintQuota(d,has){
+ const f=d.usage||{},q=d.quota
+ const known=f.total>0&&f.upload!=null&&f.download!=null
+ const total=q?.total||f.total,used=q?.used??(f.upload+f.download)
+ const left=Math.max(0,total-used)
+ const amount=q?left.toFixed(2)+' / '+total+' GB':known?fmt(left)+' / '+fmt(total):''
+ const text=amount?(q?'预计剩余 ':'剩余 ')+amount:d.wg?'设置月流量额度':'订阅未提供流量额度'
+ const detail=q?d.provider+' · '+new Date(q.next).toLocaleDateString()+' 重置 · 仅估算本机此隧道用量':
+  d.wg?'可按服务商面板的已用量校准。':'订阅快照 · '+new Date(d.updated).toLocaleString()
+ const expire=f.expire?' · 到期 '+new Date(f.expire*1000).toLocaleDateString():''
+ el('quotaBox').hidden=!has||!(d.wg||known)
+ el('calibrate').hidden=!d.wg
+ write('quotaText',text)
+ write('quotaDetail',detail+expire)
+ write('plan',has?text+expire:'')
+ el('quotaBar').hidden=!amount
+ if(amount)el('quotaBar').value=left/total
+}
+function editQuota(){
+ const q=data.quota,form=el('quotaForm')
+ form.hidden=!form.hidden
+ el('cap').value=q?.total??''
+ el('used').value=q?+q.used.toFixed(5):0
+ el('day').value=q?.day||1
+}
+async function saveQuota(event){
+ event.preventDefault()
+ const plan={total:+el('cap').value,used:+el('used').value,day:+el('day').value}
+ if(await act('quota',{plan}))el('quotaForm').hidden=true
 }
 let meterSignature=''
 function paintTraffic(d,live){
  const meter=d.meter
- const saved=d.bypass||[]
  el('saverBox').hidden=!d.names.length
  el('economy').checked=!!d.economy
  el('economy').disabled=working||d.busy
  write('saving',d.economy?'连接正常时暂停探测，连续报错再检查':'定时比较线路，使用少量套餐流量')
- write('policyTip',d.pendingBypass?'直连名单已更新。请断开后重新连接，应用新规则。':d.mode==='global'?'全部走代理会忽略直连名单。请改用「按规则分流」。':d.mode==='direct'?'当前全部直连。':'只让你选中的应用绕过代理，使用本地网络出口。')
  const rows=meter?.top||[]
- const key=JSON.stringify([live,d.mode,saved,rows.map(x=>x.name),d.profileId,d.pendingBypass])
+ const key=JSON.stringify(rows.map(x=>x.name))
  if(key!==meterSignature){
   meterSignature=key
-  const apps=el('meterApps'),list=el('bypassApps')
-  apps.replaceChildren();list.replaceChildren()
-  for(const item of rows){
-   const row=document.createElement('div'),name=document.createElement('span'),rate=document.createElement('small')
-   row.className='meterRow'
-   name.textContent=item.name
-   row.append(name,rate)
-   if(item.name.toLowerCase().endsWith('.exe')&&!saved.includes(item.name)){
-    const b=document.createElement('button')
-    b.className='link';b.textContent='设为直连'
-    b.onclick=()=>appRoute(item.name,true)
-    row.append(b)
-   }
-   apps.append(row)
-  }
-  for(const item of saved){
-   const chip=document.createElement('button')
-   chip.type='button';chip.className='link'
-   chip.textContent=item+'　×';chip.title='取消直连'
-   chip.onclick=()=>appRoute(item,false)
-   list.append(chip)
-  }
+  el('meterApps').replaceChildren(...rows.map(item=>{
+   const row=document.createElement('div'),name=document.createElement('span')
+   row.className='meterRow';name.textContent=item.name
+   row.append(name,document.createElement('small'))
+   return row
+  }))
  }
  const top=meter?.recent
  const total=(d.up||0)+(d.down||0)
- write('meterSummary',live?(meter?'代理约 '+fmt(meter.proxy)+'　直连约 '+fmt(meter.direct):'暂时无法读取用量'):'应用直连')
+ write('meterSummary',live?(meter?'代理约 '+fmt(meter.proxy)+'　直连约 '+fmt(meter.direct):'暂时无法读取用量'):'应用用量')
  write('meterLeader',!meter&&live?'暂时无法获取应用用量':top?'近 60 秒用量最高　'+top.name+'　'+fmt(top.bytes):live?'近 60 秒未观察到代理流量':'连接后可查看用量靠前的应用')
  write('allBytes',live?'本次总计 '+fmt(total)+'　·　暂未分类约 '+fmt(Math.max(0,total-(meter?.proxy||0)-(meter?.direct||0))):'')
  for(const [i,q] of rows.entries()){
   el('meterApps').children[i].children[1].textContent='↑ '+fmt(q.up)+'　↓ '+fmt(q.down)
  }
  el('meterNote').hidden=!live
- el('addDirect').disabled=working||d.busy
- el('meterBox').hidden=false
- el('directHint').hidden=!!saved.length
-}
-async function appRoute(processName,direct){
- const app=processName.trim()
- if(!app){el('processName').focus();return}
- const warning=direct?'该应用的所有新请求都将通过本地网络直连，使用本机出口 IP。':'该应用将恢复使用订阅规则。'
- const next=data.since?'下次连接时生效。':'连接时生效。'
- if(!confirm(app+'\n'+warning+'\n仅适用于「按规则分流」，'+next))return
- if(await act('appRoute',{app,direct}))el('processName').value=''
+ el('meterBox').hidden=!live
 }
 let checkingUpdate=false,shownFeed='',releaseSignature=''
 function renderRelease(info){
@@ -329,10 +359,16 @@ function render(d){
  if(!dt)series.fill(0)
  let u=dt?Math.max(0,(d.up-prev.up)/dt):0,v=dt?Math.max(0,(d.down-prev.down)/dt):0
  if(!dt||dt>.65){prev={...d,t:now};series.shift();series.push(u+v);let peak=Math.max(1024,...series),p=series.map((n,i)=>(i?'L':'M')+i*10+' '+(116-110*n/peak)).join(' ');el('wave').setAttribute('d',p);el('area').setAttribute('d',p+' L600 120 H0Z');write('speed','↑ '+fmt(u)+'/s　 ↓ '+fmt(v)+'/s')}
- el('status').className=live?'live':'';desc.rule=d.rules?'按订阅规则自动分流':'局域网、国内常用域名及国内 IP 直连';write('hero',d.phase||(live?(d.mode==='direct'?'直连运行中':chosen(d)):d.names.length?'准备连接':'添加你的第一条线路'));write('tip',live?(d.kind==='local'?'仅开放本地端口，系统网络未改变':desc[d.mode]):d.names.length?'已选 · '+chosen(d):'在订阅页添加任意服务商的 HTTPS 订阅或节点');write('status',live&&d.unreachable?'内核无响应':live?'● 运行中 · '+({tun:'TUN',system:'系统代理',local:'本地端口'})[d.kind]:d.phase||'○ 未连接')
- for(let k of ['system','tun'])el(k).className='switch'+(d.kind===k?' on':'')
- el(d.mode).checked=true;write('rule',d.mode==='rule'&&d.rules?'按订阅的 '+d.rules+' 条规则自动分流':desc[d.mode])
- write('now',(d.mode==='direct'?'直连':chosen(d))+(live?' · 127.0.0.1:'+d.port:'')+(live&&d.selected<0&&d.current&&d.mode!=='direct'?' · '+d.current:''))
+ const name=chosen(d),direct=d.mode==='direct',proxy='127.0.0.1:'+d.port
+ const routing=d.mode==='rule'&&d.rules?'按订阅的 '+d.rules+' 条规则自动分流':desc[d.mode]
+ el('status').className=live?'live':''
+ write('hero',d.phase||(live?(direct?'直连运行中':name):d.names.length?'准备连接':'添加你的第一条线路'))
+ write('tip',live?(d.kind==='local'?'仅开放本地端口，系统网络未改变':routing):d.names.length?'已选 · '+name:'在订阅页添加任意服务商的 HTTPS 订阅或节点')
+ write('status',live&&d.unreachable?'内核无响应':live?'● 运行中 · '+({tun:'TUN',system:'系统代理',local:'本地端口'})[d.kind]:d.phase||'○ 未连接')
+ for(const k of ['system','tun'])el(k).className='switch'+(d.kind===k?' on':'')
+ el(d.mode).checked=true
+ write('modeHelp',routing)
+ write('now',[direct?'直连':name,live&&proxy,live&&d.selected<0&&!direct&&d.current].filter(Boolean).join(' · '))
  if(!checkingUpdate)renderRelease(d.release)
  paintTraffic(d,live)
  const meter=d.meter
@@ -341,23 +377,23 @@ function render(d){
  drawProfiles(d)
  el('delayBtn').disabled=working||d.busy||!d.names.length
  el('latencyLegend').hidden=!d.manualDelays
- write('report',d.busy?d.phase:d.report||'测量通过线路访问测试站的 HTTPS 延迟。')
+ write('report',d.warning|| (d.busy?d.phase:d.report||'测量通过线路访问测试站的 HTTPS 延迟。'))
  write('history',d.logs.join('\n')||'等待导入订阅')
  write('diag',live?'Mihomo '+d.version+' · '+(d.unreachable?'无法读取内核状态':d.verified?'最近一次 HTTPS 验证 '+new Date(d.verified).toLocaleTimeString():'直连模式'):'当前未连接')
- write('proxyInfo',live?'本地端口 127.0.0.1:'+d.port+' · '+(d.current||chosen(d)):'开启日常上网或 TUN 前，请先断开其他代理。两个开关都关闭时仅使用本地端口。')
+ write('proxyInfo',live?'本地端口 '+proxy+' · '+(d.current||name):'开启日常上网或 TUN 前，请先断开其他代理。两个开关都关闭时仅使用本地端口。')
  write('trayTip',d.tray?'关闭窗口后小付 VPN 会留在托盘。右键小猫图标可断开或退出。':'关闭此窗口会停止内核并退出。')
  if(d.completedDelayRuns>seenDelayRuns){
   seenDelayRuns=d.completedDelayRuns
   if(d.manualDelays){el('order').value='delay';drawn=''}
  }
- let signature=JSON.stringify([d.economy,d.profileId,d.names,d.manualDelays,d.delays,d.samplesByNode,d.selected,d.favorites,d.protocols,d.current,d.mode])
+ let signature=JSON.stringify([d.economy,d.profileId,d.names,d.manualDelays,d.samplesByNode,d.selected,d.favorites,d.protocols,d.current,d.mode])
  if(signature!==drawn){drawn=signature;drawCards(d)}
  let secs=Math.max(0,Math.floor((now-d.since)/1000))
  write('go',live?'Ⅱ　断开　'+[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(x=>String(x).padStart(2,'0')).join(':'):d.names.length?'▶　连接':'＋　导入订阅')
  el('go').hidden=tab===2&&!d.names.length
  el('go').disabled=!live&&(working||d.busy)
  el('cancel').hidden=!d.busy
- write('msg',notice||(working||d.busy?d.phase||'处理中…':live?(d.tray?'关闭窗口后仍在托盘运行':'已连接，可在线路页切换'):d.names.length?(d.kind==='local'?'仅本地端口 · ':'')+chosen(d):'从订阅页开始，导入自己的节点'))
+ write('msg',d.warning||notice||(working||d.busy?d.phase||'处理中…':live?(d.tray?'关闭窗口后仍在托盘运行':'已连接，可在线路页切换'):d.names.length?(d.kind==='local'?'仅本地端口 · ':'')+name:'从订阅页开始，导入自己的节点'))
  data=d
 }
 function appendLatency(card,result){
@@ -392,7 +428,7 @@ function drawCards(d=data){
  const list=el('cards'),q=el('search').value.trim().toLowerCase()
  const indices=[...d.names.keys()].filter(i=>(!onlyFav||d.favorites.includes(d.names[i]))&&d.names[i].toLowerCase().includes(q))
  if(el('order').value==='delay'){
-  const measured=i=>(d.manualDelays?d.manualDelays[i]?.ms:d.delays[i])||Infinity
+  const measured=i=>(d.manualDelays?d.manualDelays[i]?.ms:d.samplesByNode[i]?.median)||Infinity
   indices.sort((a,b)=>measured(a)-measured(b))
  }
  write('lineCount',indices.length+' 条线路')
@@ -402,16 +438,14 @@ function drawCards(d=data){
  for(const i of indices){
   let wrap=document.createElement('div');wrap.className='nodewrap'
   const b=document.createElement('button');b.className='node'+(i===d.selected?' on':'');b.setAttribute('aria-pressed',i===d.selected)
-  const title=document.createElement('strong');title.textContent=chosen({...d,selected:i});b.title=title.textContent;b.append(title)
+  const title=document.createElement('strong');title.textContent=chosen(d,i);b.title=title.textContent;b.append(title)
   const s=document.createElement('small')
   s.textContent=i===-1?(d.economy?'省流 · 异常时复查':'每 5 分钟复查 · 轮换对比'):i===-2?(d.economy?'省流 · 异常时寻找替补':'每 2 分钟检查 · 失效后切换'):d.protocols[i]
   if(i<0&&d.selected===i&&d.current&&d.mode!=='direct'){const actual=document.createElement('b');actual.className='fast';actual.textContent='正在使用 · '+d.current;b.append(actual)}
-  if(i>=0&&!d.manualDelays&&d.delays[i]!==undefined){
-   s.textContent+=d.delays[i]?' · 自动探测 '+d.delays[i]+' ms':' · 自动探测未通过'
-  }
+  const q=d.manualDelays?null:d.samplesByNode[i]
+  if(q)s.textContent+=q.median?' · 自动探测 '+q.median+' ms':' · 自动探测未通过'
   b.append(s)
-  if(i>=0&&(d.manualDelays||d.delays[i]===undefined))appendLatency(b,d.manualDelays?.[i])
-  const q=d.manualDelays?null:d.samplesByNode?.[i]
+  if(i>=0&&!q)appendLatency(b,d.manualDelays?.[i])
   if(q){
    const detail=document.createElement('small')
    detail.textContent='抖动 '+(q.jitter==null?'—':q.jitter+' ms')+' · 失败 '+q.failed+'/'+q.total+' ('+Math.round(100*q.failed/q.total)+'%)'
@@ -427,8 +461,11 @@ function drawCards(d=data){
  write('hint',d.names.length?'自动选择优先稳定，再看延迟和抖动，故障转移按订阅原顺序切换。已建立的长连接可能需要重新打开。':'')
 }
 el('search').oninput=el('order').onchange=()=>drawCards()
-async function request(a,extra={}){
- const r=await fetch('/api',{method:'POST',headers:{'X-Key':key},body:JSON.stringify({a,...extra})})
+function post(a,extra,keepalive=false){
+ return fetch('/api',{method:'POST',headers:{'X-Key':key},body:JSON.stringify({a,...extra}),keepalive})
+}
+async function request(a,extra){
+ const r=await post(a,extra)
  if(!r.ok)throw Error('窗口会话已失效，请从托盘重新打开。')
  const d=await r.json()
  if(d.error)throw Error(d.error)
@@ -444,19 +481,14 @@ async function act(a,extra={}){
   let d=await request(a,extra)
   if(a!=='state'){
    working=false;latest=seq
-   if(a==='appRoute')notice=d.pendingBypass?'已保存直连设置，断开后重新连接生效。':d.mode!=='rule'?'已保存。请在按规则分流模式下连接。':'应用直连设置已保存。'
    if(a==='set'&&extra.i<0&&!d.since)notice=d.mode==='direct'?'当前为全部直连，切换到分流或代理模式后才会使用线路。':extra.i===-1?'连接时自动检测稳定性和延迟。':'连接时按订阅顺序选可用线路，故障时自动切换。'
-   if(['load','switch','clear'].includes(a)){
+   if(['load','switch','clear','partner'].includes(a)){
     onlyFav=false;el('search').value='';el('order').value='default';drawn=''
     write('reason','')
-    if(a==='clear'){
-     if(!d.profiles?.length)el('save').checked=false
-     notice=d.profiles?.length?'已删除当前订阅，现使用 '+d.provider:'已删除当前订阅。'
-    }else{
-     notice=(a==='switch'?'已切换至 '+d.provider:extra.s?'已导入':'已更新')+' · '+importStats(d)
-    }
+    const prefix={switch:'已切换至 '+d.provider,load:extra.s?'已导入':'已更新',partner:'已更新候选线路'}
+    notice=a==='clear'?(d.profiles.length?'已删除当前订阅，现使用 '+d.provider:'已删除当前订阅。'):prefix[a]+' · '+importStats(d)
+    if(a==='partner')page(1)
    }
-   if(a==='physical'){el('order').value='delay';drawn=''}
   }
   if(a!=='state'||id>latest){latest=Math.max(id,latest);render(d)}
   return true
@@ -479,9 +511,6 @@ async function clearProfile(){
  if(!data.profileId||!confirm('仅删除当前订阅“'+data.provider+'”及其本机副本？其他订阅将保留。'))return
  await act('clear')
 }
-function setKeep(){
- if(data.profileId)act('prefs',{save:el('save').checked,hours:+el('hours').value})
-}
 function toggleKind(k){
  const next=data.kind===k?'local':k
  const reconnect=!!data.since&&next==='tun'
@@ -490,8 +519,7 @@ function toggleKind(k){
 }
 async function watchExit(){
  try{
-  const r=await fetch('/api',{method:'POST',headers:{'X-Key':key},body:JSON.stringify({a:'window'})})
-  const command=await r.text()
+  const command=await (await post('window')).text()
   if(command==='quit'){window.close();return}
   if(command==='focus'){window.focus();return watchExit()}
  }catch{}
@@ -499,11 +527,24 @@ async function watchExit(){
 }
 watchExit()
 function refresh(){if(data.refresh)act('load')}
-el('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';if(f.size>2000000)return write('reason','文件超过 2 MB');try{el('source').value=await f.text();await importNow()}catch{write('reason','读取文件失败')}}
-async function importNow(){write('reason','');if(!el('source').value.trim())return write('reason','请先粘贴订阅，或点选择文件。');if(await act('load',{s:el('source').value,save:el('saveNew').checked})){el('source').value='';el('saveNew').checked=false;page(1)}}
+el('file').onchange=async e=>{
+ const f=e.target.files[0]
+ if(!f)return
+ e.target.value=''
+ if(f.size>2000000)return write('reason','文件超过 2 MB')
+ try{await importNow(await f.text(),f.name)}catch{write('reason','读取文件失败')}
+}
+async function importNow(s=el('source').value,filename){
+ write('reason','')
+ if(!s.trim())return write('reason','请先粘贴订阅，或点选择文件。')
+ if(await act('load',{s,filename})){el('source').value='';page(1)}
+}
 function connect(){if(!data.names?.length)return page(2);act(data.since?'stop':'connect')}
-window.addEventListener('pagehide',()=>fetch('/api',{method:'POST',keepalive:true,headers:{'X-Key':key},body:JSON.stringify({a:'close'})}).catch(()=>{}));act('state').then(()=>{if(data.names?.length&&!data.since)page(1)});setInterval(()=>{if(!document.hidden)act('state')},1000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)act('state')})
+window.addEventListener('pagehide',()=>post('close',{},true).catch(()=>{}))
+act('state').then(()=>{if(data.names?.length&&!data.since&&!data.wg)page(1)})
+function poll(){if(!document.hidden)act('state')}
+setInterval(poll,1000)
+document.addEventListener('visibilitychange',poll)
 </script></html>
 
 

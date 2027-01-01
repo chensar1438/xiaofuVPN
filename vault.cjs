@@ -1,7 +1,7 @@
 'use strict'
 const fs=require('node:fs'),cp=require('node:child_process'),path=require('node:path')
 const home=path.join(process.env.LOCALAPPDATA,'XiaoFuVPN')
-const file=path.join(home,'profile.dpapi')
+const profileFile=path.join(home,'profile.dpapi')
 function transform(direction,source){
  const program=String.raw`$ErrorActionPreference='Stop'
  Add-Type -AssemblyName System.Security
@@ -17,17 +17,17 @@ function transform(direction,source){
   p.stdin.end(source.toString('base64'))
  })
 }
-async function save(profile){
+async function save(profile,file=profileFile){
  const encrypted=await transform('Protect',Buffer.from(JSON.stringify(profile)))
  const tmp=file+'.'+process.pid+'.tmp'
  fs.mkdirSync(home,{recursive:true})
  fs.writeFileSync(tmp,encrypted)
  fs.renameSync(tmp,file)
 }
-async function read(){
+async function read(file=profileFile){
  if(!fs.existsSync(file))return null
  return JSON.parse((await transform('Unprotect',fs.readFileSync(file))).toString('utf8'))
 }
-function forget(){fs.rmSync(file,{force:true})}
-module.exports={save,read,forget,exists:()=>fs.existsSync(file)}
+function forget(file=profileFile){fs.rmSync(file,{force:true})}
+module.exports={save,read,forget,exists:()=>fs.existsSync(profileFile)}
 

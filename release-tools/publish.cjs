@@ -20,7 +20,7 @@ function copyClient(tmpDir,versionFeed){
   if(fs.existsSync(from))fs.copyFileSync(from,path.join(appdir,file))
   else if(!/\.(?:go|cs)$/.test(file))throw Error('缺少程序文件 '+file)
  }
- for(const dep of ['yaml','ws']){
+ for(const dep of ['yaml']){
   const target=path.join(appdir,'node_modules',dep)
   fs.mkdirSync(path.dirname(target),{recursive:true})
   fs.cpSync(path.join(client,'node_modules',dep),target,{recursive:true,filter:f=>!fs.lstatSync(f).isSymbolicLink()&&!/\.(?:dpapi|log|pem|db|env|key|zip|yaml|yml)$/i.test(f)})

@@ -2,13 +2,13 @@
 
 发布前
 1. 在各版本中保持同一套目录结构。使用源代码仓库时，发布助手位于 release-tools，客户端位于仓库根目录。使用发布工具包时，客户端位于旁边的 XiaoFu 文件夹。
-2. 在 VERSION 文件里填写比上次更高的版本号，例如 v1.0.1。同步更新使用说明和界面版本号，将本次修改提交至仓库。
+2. 在 VERSION 文件里填写比上次更高的版本号，例如 v1.0.2。同步更新使用说明和界面版本号，将本次修改提交至仓库。
 3. 在安装了 Node.js 22 的 Windows 上双击“制作发布包.cmd”。按回车使用 GitHub。也可在工具目录中直接运行 node publish.cjs --github。
 4. 在 site 文件夹确认 Windows ZIP 文件名与本次版本匹配。只发布此 ZIP，勿上传个人订阅、凭据或客户端运行目录。
 
 GitHub Releases
-1. 打开 https://github.com/chensar1438/xiaofuVPN/releases/new ，选择本次提交并创建同名标签，例如 v1.0.1。
-2. 填写更新说明，添加 XiaoFuVPN-Windows-x64-v1.0.1.zip，发布为最新正式版本。
+1. 打开 https://github.com/chensar1438/xiaofuVPN/releases/new ，选择本次提交并创建同名标签，例如 v1.0.2。
+2. 填写更新说明，添加 XiaoFuVPN-Windows-x64-v1.0.2.zip，发布为最新正式版本。
 3. 客户端默认每天检查一次 GitHub 上的正式 Release。用户也可进入“订阅 → 客户端更新”立即检查。检查只读取版本信息，下载由用户确认。
 4. 下载后可用 Get-FileHash 核对页面显示的 SHA-256。版本号、仓库路径及压缩包文件名必须匹配。
 

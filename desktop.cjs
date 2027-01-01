@@ -1,6 +1,6 @@
 'use strict'
 const cp=require('node:child_process'),path=require('node:path')
-let pending
+let pending,request,controller
 const windows=new Set()
 function watch(res){
  res.writeHead(200,{'Content-Type':'text/plain;charset=utf-8'})
@@ -21,10 +21,22 @@ async function closeWindows(){
  await new Promise(ok=>cp.execFile(path.join(__dirname,'CloseWindow.exe'),[],{windowsHide:true,timeout:4000},()=>ok()))
 }
 function release(){
+ controller?.abort()
  if(pending){pending.stdin.end();pending=null}
 }
+const ready=()=>pending?.exitCode===null
 async function authorize(signal){
- if(pending?.exitCode===null)return
+ if(ready())return
+ if(!request){
+  controller=new AbortController()
+  request=promptAdmin(controller.signal).finally(()=>{request=null;controller=null})
+ }
+ const cancel=()=>controller?.abort()
+ signal?.addEventListener('abort',cancel,{once:true})
+ if(signal?.aborted)cancel()
+ try{await request}finally{signal?.removeEventListener('abort',cancel)}
+}
+async function promptAdmin(signal){
  const child=cp.spawn(path.join(__dirname,'TunBridge.exe'),[],{windowsHide:true})
  child.stdin.on('error',()=>{})
  child.stderr.resume()
@@ -56,4 +68,4 @@ async function take(signal){
  if(!child)throw Object.assign(Error('授权已过期，请重新连接。'),{safe:true})
  return child
 }
-module.exports={focusWindow,authorize,take,release,watch,closeWindows}
+module.exports={ready,focusWindow,authorize,take,release,watch,closeWindows}
