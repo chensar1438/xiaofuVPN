@@ -130,7 +130,7 @@ button:disabled,select:disabled{cursor:not-allowed}#profiles:disabled{opacity:.7
 </details><small id="meterLeader"></small>
 </div>
 <details class="box"><summary>连接诊断与运行记录</summary>
-<small>小付 VPN · <span id="diagVersion">v1.0.5</span></small>
+<small>小付 VPN · <span id="diagVersion">v1.0.6</span></small>
 <small id="diag"></small><small id="proxyInfo"></small><small id="trayTip"></small>
 <div id="history" aria-label="运行记录"></div></details></section>
 <section hidden>
@@ -165,7 +165,7 @@ button:disabled,select:disabled{cursor:not-allowed}#profiles:disabled{opacity:.7
 <div id="reason" role="alert" class="bad"></div><div class="line"><small id="importHint">自动保存到当前 Windows 账户，使用系统加密保护。</small><button class="blue" id="addProfile" onclick="importNow()">导入并选线路</button></div>
 </div>
 <div class="box" id="updateCard">
-<div class="line"><div><b>客户端更新</b>　<span id="currentVersion">v1.0.5</span></div><button class="subtle" id="checkUpdates" onclick="releaseAction('releaseCheck')">检查更新</button></div>
+<div class="line"><div><b>客户端更新</b>　<span id="currentVersion">v1.0.6</span></div><button class="subtle" id="checkUpdates" onclick="releaseAction('releaseCheck')">检查更新</button></div>
 <small id="releaseStatus" role="status"></small>
 <div class="line"><label><input id="releaseAuto" type="checkbox" onchange="releaseAction('releaseAuto',{enabled:this.checked})">每天自动检查一次</label><button class="link" onclick="el('updater').open=!el('updater').open">更新地址</button></div>
 <details id="updater"><summary>接收发布提醒</summary><small>默认检查 GitHub 正式版。可改用可信的 HTTPS 公告地址，下载由你确认。</small>
