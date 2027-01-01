@@ -8,9 +8,9 @@
 
 ## 快速开始
 
-请准备 Windows x64、[Node.js 22](https://nodejs.org/en/download)、Microsoft Edge 和 Windows PowerShell。客户端需自行导入节点或订阅。
+适用于 Windows x64，请保留 Microsoft Edge、Windows PowerShell 和 curl.exe。节点和订阅由用户自行提供。
 
-1. 在正式版的 **Assets** 里下载文件名以 `XiaoFuVPN-Windows-x64-` 开头的 ZIP，完整解压，双击 **小付VPN.exe**。
+1. 下载正式版中以 `-Setup.exe` 结尾的安装包并双击运行。安装版内置 Node.js，ZIP 便携版需自行安装 [Node.js 22](https://nodejs.org/en/download)。
 2. 打开「订阅」，粘贴 HTTPS 订阅地址，或选择本地订阅文件、WireGuard `.conf` 文件。导入成功后自动加密保存。
 3. 在线路页选择「自动选择」或指定线路。打开「日常上网」，点击「连接」。需要接管更多应用时，选择「虚拟网卡」。启动时 Windows 会为 TunBridge.exe 请求管理员授权，取消后仍可使用系统代理。
 
@@ -35,7 +35,6 @@
 - **延迟检测**　启动时自动检测当前订阅。检测完成后按延迟从低到高排列，也可手动复测。测量的是通过线路访问测试站的 HTTPS 响应时间。首站未通过时，会换用备用站并标注来源。
 - **自动选择**　优先考虑探测失败次数较少的线路，再比较延迟中位数和抖动。故障转移遵循订阅原顺序。
 - **省流选线**　默认开启。线路正常时暂停定时探测，连续出现连接错误时复核并尝试切换。
-- **套餐余额**　普通订阅显示服务商返回的额度快照。WireGuard 按本机观察到的收发量估算剩余额度，可根据服务商面板手动校准。
 - **流量统计**　首页分别显示代理和直连用量估算，以及近 60 秒代理用量最高的应用。短连接可能漏计，套餐扣量以服务商为准。
 
 | 线路标记 | 含义 |
@@ -54,9 +53,11 @@
 
 ## 获取更新
 
-客户端默认每天检查一次 [GitHub Releases](https://github.com/chensar1438/xiaofuVPN/releases)，发现新版本后展示更新说明和下载入口。可以在「订阅 → 客户端更新」手动检查或关闭自动检查。
+v1.0.2 及更早版本请从托盘退出后运行一次新版安装包。使用同一 Windows 账户即可恢复已加密保存的订阅。未保存的临时订阅请在退出前自行备份。
 
-下载后可使用 PowerShell 的 `Get-FileHash` 核对 SHA-256。请先退出托盘中的旧版，再完整解压新版本。发布者可参阅[发布指南](release-tools/发布指南.txt)。
+从 v1.0.3 开始，客户端默认每天检查 [GitHub Releases](https://github.com/chensar1438/xiaofuVPN/releases)。在弹窗中选择「立即更新」，客户端下载官方安装包并核对大小和 SHA-256，随后断开 VPN、安装并重启。可选「稍后提醒」「跳过此版本」，或在「订阅 → 客户端更新」手动检查。自定义更新源仅支持手动下载。便携版使用一键更新后会转为安装版，旧目录保留。
+
+[发布指南](release-tools/发布指南.txt)
 
 <details>
 <summary>开发者构建说明</summary>
@@ -68,6 +69,7 @@ $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $compiler /nologo /target:winexe /win32icon:cat.ico /reference:System.Management.dll /main:XiaoFu /out:小付VPN.exe Launcher.cs CloseWindow.cs
 & $compiler /nologo /target:winexe /win32icon:cat.ico /out:TunBridge.exe TunBridge.cs
 & $compiler /nologo /target:winexe /reference:System.Management.dll /out:CloseWindow.exe CloseWindow.cs
+& $compiler /nologo /target:winexe /win32icon:cat.ico /out:Update.exe Update.cs
 go build -trimpath -ldflags "-s -w" -o subscription.exe subscription.go
 ```
 
@@ -77,4 +79,4 @@ TUN 辅助程序会校验随包提供的 Mihomo 内核哈希。更换内核时�
 
 ## 第三方组件与许可
 
-内核来自 [Mihomo v1.19.35](https://github.com/MetaCubeX/mihomo/tree/v1.19.35)，遵循 GPL-3.0 许可。Go 和 JS 依赖许可见随附文件。分流数据来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)。
+内核来自 [Mihomo v1.19.35](https://github.com/MetaCubeX/mihomo/tree/v1.19.35)，遵循 GPL-3.0 许可。安装程序使用 Inno Setup 制作。Node.js、Go 和 JS 依赖许可见随附文件。分流数据来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)。

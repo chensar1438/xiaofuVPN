@@ -20,7 +20,7 @@ async function secureFetch(u,signal){
  return new Promise((ok,no)=>{
  const child=cp.execFile(path.join(__dirname,'subscription.exe'),[],{windowsHide:true,timeout:18000,maxBuffer:3100000,signal},(err,out)=>{
  if(err){validUntil=0;no(Object.assign(Error(),{cause:{code:err.code===5?'CERT_INVALID':'ECH_FAILED'}}));return}
- try{const x=JSON.parse(out);ok(new Response([204,205,304].includes(x.status)?null:Buffer.from(x.body,'base64'),{status:x.status,headers:{location:x.location,'subscription-userinfo':x.usage}}))}catch(e){no(e)}
+ try{const x=JSON.parse(out);ok(new Response([204,205,304].includes(x.status)?null:Buffer.from(x.body,'base64'),{status:x.status,headers:{location:x.location}}))}catch(e){no(e)}
  })
  child.stdin.on('error',()=>{});child.stdin.end(JSON.stringify({url:u.href,ech}))
  })
@@ -45,7 +45,7 @@ async function download(u,cancel,legacy){
  }
  let chunks=[],len=0
  if(r.body)for await(let part of r.body){len+=part.length;if(len>2000000)fail('订阅超过 2 MB，请缩小文件。');chunks.push(part)}
- return [Buffer.concat(chunks).toString().trim(),r.headers]
+ return Buffer.concat(chunks).toString().trim()
  }
  fail('订阅多次跳转，请重新复制订阅地址。')
 }
@@ -99,14 +99,14 @@ function wireguard(text,filename){
  const dns=items('dns').filter(ip=>net.isIPv4(ip)||n.ipv6&&net.isIPv6(ip))
  if(dns.length){n.dns=dns;n['remote-dns-resolve']=true}
  const label=path.basename(filename||'','.conf').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,40)||'WireGuard'
- return {nodes:[{label,n}],usage:{},rules:[],updated:Date.now(),wg:true}
+ return {nodes:[{label,n}],rules:[],updated:Date.now(),wg:true}
 }
 async function receive(s,cancel,filename){
  s=s.trim().replace(/[\u200b-\u200d\ufeff]/g,'')
  if(!s)fail('请粘贴订阅链接，或选择本地订阅文件。')
  if(Buffer.byteLength(s)>2000000)fail('订阅超过 2 MB，请缩小文件。')
  if(/^\s*\[interface\]\s*(?:[#;].*)?$/im.test(s)||/\.conf$/i.test(filename||'')&&!/^(https:|proxies:|[{\[]|[a-z0-9]+:\/\/)/i.test(s))return wireguard(s,filename)
- let info={},body=s,pilot=false,legacy=false
+ let body=s,pilot=false,legacy=false
  const match=s.match(/^\[.*?\]\((https:\/\/[^\s]+)\)$/i)
  if(match)s=match[1]
  if(/^http:\/\//i.test(s))fail('在线订阅需要 HTTPS。请使用安全链接，或选择本地文件。')
@@ -122,8 +122,7 @@ async function receive(s,cancel,filename){
  s=u.href
  for(let i=0;i<2;i++){
  try{
- let [text,h]=await download(u,cancel,legacy);body=text
- for(let m of (h.get('subscription-userinfo')||'').matchAll(/(upload|download|total|expire)=(\d+)/g))info[m[1]]=+m[2]
+ body=await download(u,cancel,legacy)
  break
  }catch(e){
  if(cancel?.aborted)fail('操作已取消');if(e.safe)throw e
@@ -168,7 +167,7 @@ async function receive(s,cancel,filename){
   }
  }
  if(!rules.at(-1)?.startsWith('MATCH,'))rules.length=0
- return {nodes:a,usage:info,source:s,rules,skipped,truncated,updated:Date.now()}
+ return {nodes:a,source:s,rules,skipped,truncated,updated:Date.now()}
 }
 
 module.exports={receive}

@@ -75,20 +75,14 @@ button:disabled,select:disabled{cursor:not-allowed}#profiles:disabled{opacity:.7
 .meterRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;min-height:36px;font-size:13px}
 .meterRow span{overflow-wrap:anywhere}.meterRow small{margin:0;font-variant-numeric:tabular-nums}
 #meterLeader{color:#216a61;font-size:13px}
-#quotaBox{margin-top:12px;padding:14px 18px}
-#quotaText{font-variant-numeric:tabular-nums;font-size:16px;color:#086f63}
-#quotaBar{display:block;width:100%;height:6px;border:0;border-radius:6px;overflow:hidden;margin-top:10px}
-#quotaBar::-webkit-progress-bar{background:#e9eff4}
-#quotaBar::-webkit-progress-value{background:#11a686;border-radius:6px}
-#quotaForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin:12px 0 4px}
-#quotaForm input{width:100%;margin:5px 0 0}
-#quotaForm label{display:block;font-size:12px;padding:0}
 #partnerRow{margin-top:10px}
 #partner{max-width:65%}
-#releaseBanner{padding:14px 17px;background:#e1f5f0;border:1px solid #b8e2da;color:#155c52;margin-bottom:12px;border-radius:16px}
-#releaseNotes{display:block;max-height:90px;overflow:auto;white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
-#releaseBanner a{display:inline-block;background:#067b70;color:white;text-decoration:none;padding:9px 15px;border-radius:11px;font-weight:600}
-#releaseBanner .flex{margin-top:8px}
+#releaseBanner{width:min(440px,82vw);padding:24px;color:#163548;border:0;border-radius:20px;box-shadow:0 18px 60px #092d4540}
+#releaseBanner::backdrop{background:#10293c66;backdrop-filter:blur(3px)}
+#releaseTitle{font-size:19px}
+#releaseNotes{margin:18px 0;max-height:32vh;overflow:auto;white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
+#releaseProgress{width:100%;accent-color:#007e73}
+#releaseBanner .flex{margin-top:16px;justify-content:flex-end}
 #releaseDigest{font:11px Consolas,monospace;overflow-wrap:anywhere}
 #releaseUrl{flex:1;min-width:180px;margin:0}
 #releaseStatus{overflow-wrap:anywhere}
@@ -106,12 +100,18 @@ button:disabled,select:disabled{cursor:not-allowed}#profiles:disabled{opacity:.7
 </style>
 <nav><img src="/cat.png" width="50" height="50" alt="小付 VPN" style="margin-bottom:6px"><div id="rail" style="display:grid;gap:10px"></div><button id="exit" onclick="shutdown()">退出</button></nav><main>
 <header><div id="title"></div><span id="status"></span></header>
-<aside id="releaseBanner" hidden role="status">
-<div class="line"><b id="releaseTitle"></b><button class="link" onclick="el('releaseBanner').hidden=true;sessionStorage.deferVersion=data.release?.available?.version">稍后提醒</button></div>
+<dialog id="releaseBanner" aria-labelledby="releaseTitle">
+<div class="flex"><img src="/cat.png" width="42" height="42" alt=""><b id="releaseTitle"></b></div>
 <div id="releaseNotes"></div>
-<div class="flex"><a id="releaseLink" rel="noreferrer noopener" referrerpolicy="no-referrer" target="_blank">下载 Windows 版</a><button class="link" onclick="releaseAction('releaseSkip',{version:data.release?.available?.version})">跳过此版本</button></div>
-<details><summary>查看 SHA-256</summary><small id="releaseDigest"></small></details>
-</aside>
+<progress id="releaseProgress" hidden max="100"></progress>
+<small id="installTip" role="status"></small>
+<details><summary>手动下载与校验</summary>
+<a id="releaseLink" rel="noreferrer noopener" referrerpolicy="no-referrer" target="_blank">下载 ZIP</a>
+<small id="releaseDigest"></small></details>
+<div class="flex"><button class="link" id="skipVersion" onclick="releaseAction('releaseSkip',{version:data.release.available.version})">跳过此版本</button>
+<button class="subtle" id="later" onclick="deferUpdate()">稍后提醒</button>
+<button class="blue" id="installNow" onclick="installUpdate()">立即更新</button></div>
+</dialog>
 <section><div class="box chart"><div class="line"><b>小付 VPN　 /　 实时网速</b><span id="speed"></span></div>
 <svg class="land" viewBox="0 0 420 210" preserveAspectRatio="xMaxYMax slice"><defs><linearGradient id="mount" x2="0" y2="1"><stop stop-color="#a1f2d3" stop-opacity=".82"/><stop offset="1" stop-color="#289391" stop-opacity=".05"/></linearGradient></defs><circle cx="318" cy="89" r="42" fill="#e4f9cf"/><circle cx="318" cy="89" r="52" fill="none" stroke="#ddffeb" opacity=".28"/><path fill="url(#mount)" d="M0 190L86 133 108 142 201 65 279 134 344 94 420 130V210H0"/><path fill="#bbf4df" d="M159 100L201 65 239 99 211 86 204 93 194 84Z"/><path fill="#14686b" d="M0 210L103 158 150 166 241 112 309 150 420 80V210Z"/><path fill="#0c4855" d="M0 210L176 188 278 151 340 163 420 119V210Z"/><path d="M114 71q6-4 12 1 5-8 12-7M143 50q5-3 9 1 4-6 10-5" stroke="#cef5eb" stroke-width="2" fill="none"/></svg>
 <div class="hero"><b id="hero"></b><small id="tip"></small></div>
@@ -121,25 +121,16 @@ button:disabled,select:disabled{cursor:not-allowed}#profiles:disabled{opacity:.7
 <div class="box">哪些流量走代理<div id="modes"></div><small id="modeHelp"></small></div>
 <div class="stack"><div class="box">当前线路 <button style="padding:0" class="link" onclick="page(1)">换线路 ›</button><small id="now"></small></div>
 <div class="box line"><div class="ring" id="ring"></div><div>本次代理估算<small id="traffic"></small></div></div></div></div>
-<div class="box" id="quotaBox" hidden>
-<div class="line"><b id="quotaText"></b><button class="link" id="calibrate" onclick="editQuota()">校准用量</button></div>
-<progress id="quotaBar" value="0" max="1" aria-label="剩余流量占比"></progress>
-<small id="quotaDetail"></small>
-<form id="quotaForm" hidden onsubmit="saveQuota(event)">
-<label>月额度 (GB)<input id="cap" type="number" required min="0.001" step="any"></label>
-<label>本月已用 (GB)<input id="used" required type="number" min="0" step="any"></label>
-<label>每月重置日<input id="day" type="number" required min="1" max="31"></label>
-<button class="blue">保存</button></form></div>
 <div class="box economy" id="saverBox" hidden>
 <div class="line"><div><strong>省流选线</strong><small id="saving"></small></div><label class="saveToggle"><input type="checkbox" id="economy" onchange="act('economy',{enabled:this.checked})">开启</label></div>
 <details id="meterBox"><summary id="meterSummary">省流设置</summary>
 <div id="meterApps"></div>
 <small id="allBytes"></small>
-<small id="meterNote">按本次代理用量排序，短连接可能漏计。套餐实际扣量以服务商为准。</small>
+<small id="meterNote">按本次代理用量排序，短连接可能漏计。</small>
 </details><small id="meterLeader"></small>
 </div>
 <details class="box"><summary>连接诊断与运行记录</summary>
-<small>小付 VPN · <span id="diagVersion">v1.0.2</span></small>
+<small>小付 VPN · <span id="diagVersion">v1.0.3</span></small>
 <small id="diag"></small><small id="proxyInfo"></small><small id="trayTip"></small>
 <div id="history" aria-label="运行记录"></div></details></section>
 <section hidden>
@@ -162,7 +153,7 @@ button:disabled,select:disabled{cursor:not-allowed}#profiles:disabled{opacity:.7
 <button class="subtle" id="updateProfile" hidden onclick="refresh()">更新订阅</button></div>
 <div class="line profileRow" id="profileRow" hidden><select id="profiles" aria-label="切换订阅" onchange="switchProfile(this.value)"></select>
 <button class="bad" id="removeProfile" onclick="clearProfile()">删除当前订阅</button></div>
-<div id="count"></div><small id="plan"></small><small id="lastUpdate"></small>
+<div id="count"></div><small id="lastUpdate"></small>
 <small id="disconnectHint" hidden>请先断开连接，再切换、删除、更新或添加订阅。</small>
 <div id="partnerRow" hidden><div class="line"><b>同时使用其他线路</b><select id="partner" aria-label="备用订阅" onchange="act('partner',{id:this.value})"></select></div>
 <small>故障转移优先使用 WireGuard。自动选择会比较所有候选线路，出口 IP 可能改变。</small></div>
@@ -174,7 +165,7 @@ button:disabled,select:disabled{cursor:not-allowed}#profiles:disabled{opacity:.7
 <div id="reason" role="alert" class="bad"></div><div class="line"><small id="importHint">自动保存到当前 Windows 账户，使用系统加密保护。</small><button class="blue" id="addProfile" onclick="importNow()">导入并选线路</button></div>
 </div>
 <div class="box" id="updateCard">
-<div class="line"><div><b>客户端更新</b>　<span id="currentVersion">v1.0.2</span></div><button class="subtle" id="checkUpdates" onclick="releaseAction('releaseCheck')">检查更新</button></div>
+<div class="line"><div><b>客户端更新</b>　<span id="currentVersion">v1.0.3</span></div><button class="subtle" id="checkUpdates" onclick="releaseAction('releaseCheck')">检查更新</button></div>
 <small id="releaseStatus" role="status"></small>
 <div class="line"><label><input id="releaseAuto" type="checkbox" onchange="releaseAction('releaseAuto',{enabled:this.checked})">每天自动检查一次</label><button class="link" onclick="el('updater').open=!el('updater').open">更新地址</button></div>
 <details id="updater"><summary>接收发布提醒</summary><small>默认检查 GitHub 正式版。可改用可信的 HTTPS 公告地址，下载由你确认。</small>
@@ -220,7 +211,6 @@ function drawProfiles(d){
   select.replaceChildren(...profiles.map(option))
   const candidates=profiles.filter(p=>p.id!==d.profileId)
   el('partner').replaceChildren(new Option('仅使用当前 WireGuard',''),...candidates.map(p=>new Option(p.name+' · '+p.count+' 条',p.id)))
-  el('quotaForm').hidden=true
  }
  if(!locked||!data.names){
   el('partner').value=d.partner||''
@@ -237,42 +227,11 @@ function drawProfiles(d){
  el('partner').disabled=locked||online
  write('totalProfiles','共 '+profiles.length+' 份')
  write('count',has?importStats(d):'还没有订阅，可在下方添加。')
- paintQuota(d,has)
  write('lastUpdate',has&&d.updated?'上次更新 '+new Date(d.updated).toLocaleString()+' · '+(d.rules?d.rules+' 条分流规则':'本地默认规则'):'')
  write('currentSource',has?d.provider:'')
  el('currentSource').hidden=!has
  el('autoSettings').hidden=!(has&&d.refresh)
  write('tunStatus',d.tunReady?'TUN · 已授权':'TUN · 连接时需授权')
-}
-function paintQuota(d,has){
- const f=d.usage||{},q=d.quota
- const known=f.total>0&&f.upload!=null&&f.download!=null
- const total=q?.total||f.total,used=q?.used??(f.upload+f.download)
- const left=Math.max(0,total-used)
- const amount=q?left.toFixed(2)+' / '+total+' GB':known?fmt(left)+' / '+fmt(total):''
- const text=amount?(q?'预计剩余 ':'剩余 ')+amount:d.wg?'设置月流量额度':'订阅未提供流量额度'
- const detail=q?d.provider+' · '+new Date(q.next).toLocaleDateString()+' 重置 · 仅估算本机此隧道用量':
-  d.wg?'可按服务商面板的已用量校准。':'订阅快照 · '+new Date(d.updated).toLocaleString()
- const expire=f.expire?' · 到期 '+new Date(f.expire*1000).toLocaleDateString():''
- el('quotaBox').hidden=!has||!(d.wg||known)
- el('calibrate').hidden=!d.wg
- write('quotaText',text)
- write('quotaDetail',detail+expire)
- write('plan',has?text+expire:'')
- el('quotaBar').hidden=!amount
- if(amount)el('quotaBar').value=left/total
-}
-function editQuota(){
- const q=data.quota,form=el('quotaForm')
- form.hidden=!form.hidden
- el('cap').value=q?.total??''
- el('used').value=q?+q.used.toFixed(5):0
- el('day').value=q?.day||1
-}
-async function saveQuota(event){
- event.preventDefault()
- const plan={total:+el('cap').value,used:+el('used').value,day:+el('day').value}
- if(await act('quota',{plan}))el('quotaForm').hidden=true
 }
 let meterSignature=''
 function paintTraffic(d,live){
@@ -303,24 +262,50 @@ function paintTraffic(d,live){
  el('meterNote').hidden=!live
  el('meterBox').hidden=!live
 }
-let checkingUpdate=false,shownFeed='',releaseSignature=''
+let checkingUpdate=false,shownFeed='',releaseSignature='',installing=false,installError=''
+function deferUpdate(){
+ if(installing||data.release?.progress!=null)return
+ sessionStorage.deferVersion=data.release?.available?.version
+ el('releaseBanner').close()
+}
+el('releaseBanner').oncancel=e=>{e.preventDefault();deferUpdate()}
+async function installUpdate(){
+ if(installing||!data.release?.available)return
+ installing=true;installError=''
+ renderRelease(data.release)
+ try{await request('releaseInstall',{version:data.release.available.version})}
+ catch(e){
+  installing=false
+  installError=e.message
+  renderRelease(data.release)
+ }
+}
 function renderRelease(info){
  if(!info)return
- const signature=JSON.stringify([checkingUpdate,info,sessionStorage.deferVersion])
+ const signature=JSON.stringify([checkingUpdate,installing,installError,info,sessionStorage.deferVersion,data.busy])
  if(signature===releaseSignature)return
  releaseSignature=signature
  write('diagVersion',info.current)
  write('currentVersion',info.current)
  const item=info.available
  const show=!!item&&info.show&&sessionStorage.deferVersion!==item.version
- if(show&&el('releaseBanner').hidden)document.querySelector('main').scrollTop=0
- el('releaseBanner').hidden=!show
+ const dialog=el('releaseBanner')
+ const active=installing||info.progress!=null
  if(show){
-  write('releaseTitle','发现新版本 · 小付 VPN '+item.version)
-  write('releaseNotes',item.notes||'发布者提供了新版本。')
-  write('releaseDigest',item.sha256)
+  write('releaseTitle','小付 VPN '+item.version)
+  write('releaseNotes',item.notes||'发现可用更新。')
+  write('releaseDigest','ZIP SHA-256 · '+item.sha256)
   el('releaseLink').href=item.url
- }else el('releaseLink').removeAttribute('href')
+  const auto=!!(info.official&&item.setup)
+  el('installNow').hidden=!auto
+  el('installNow').disabled=active||checkingUpdate||info.checking||!!data.busy
+  el('later').disabled=el('skipVersion').disabled=active
+  el('releaseProgress').hidden=!active
+  el('releaseProgress').value=info.progress||0
+  write('installTip',active?(info.progress===100?'正在校验，即将重启…':'正在下载 '+(info.progress||0)+'%'):
+   installError||(info.rolledBack?'上次安装失败，已重新打开原版。':auto?'下载并校验后会断开 VPN、安装并重启。已保存的订阅和设置将保留。':'请下载 ZIP 并手动升级。'))
+  if(!dialog.open)dialog.showModal()
+ }else if(dialog.open)dialog.close()
  if(info.feed!==shownFeed){el('releaseUrl').value=info.feed;shownFeed=info.feed}
  const locked=checkingUpdate||info.checking
  for(const id of ['checkUpdates','saveReleaseUrl','resetRelease','releaseAuto'])el(id).disabled=locked
@@ -334,12 +319,11 @@ async function releaseAction(a,extra={}){
  if(checkingUpdate)return
  if(a==='releaseCheck'&&!data.release?.configured){el('updater').open=true;el('releaseUrl').focus();return}
  checkingUpdate=true
- if(a==='releaseCheck'||a==='releaseSource')delete sessionStorage.deferVersion
+ if(a==='releaseCheck'||a==='releaseSource'){delete sessionStorage.deferVersion;installError=''}
  renderRelease(data.release)
  try{
   const result=await request(a,extra)
   data.release=result.release
-  if(result.release.available&&['releaseCheck','releaseSource'].includes(a))document.querySelector('main').scrollTop=0
  }catch{notice='更新检查暂时无法使用。';write('msg',notice)}
  finally{checkingUpdate=false;renderRelease(data.release)}
 }

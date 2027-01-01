@@ -50,5 +50,5 @@ func main() {
 	if e != nil || len(b) > 2000000 {
 		os.Exit(6)
 	}
-	json.NewEncoder(os.Stdout).Encode(map[string]any{"status": r.StatusCode, "body": b, "usage": r.Header.Get("Subscription-Userinfo"), "location": r.Header.Get("Location")})
+	json.NewEncoder(os.Stdout).Encode(map[string]any{"status": r.StatusCode, "body": b, "location": r.Header.Get("Location")})
 }

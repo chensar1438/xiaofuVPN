@@ -10,7 +10,7 @@ const tray=process.argv.includes('--tray')
 let rules=[],updated=0,favorites=[],job,quitting,shutdown,stopping,refreshHours=0,nextRefresh=0,activeProfile='我的订阅',profileId='',profiles=[],skipped=0,truncated=0,verified=0,closingAt=0,restoring=false
 const home=path.join(process.env.LOCALAPPDATA,'XiaoFuVPN'),exe=path.join(__dirname,'mihomo.exe')
 fs.mkdirSync(home,{recursive:true})
-let report='',phase='',nodes=[],source='',usage={},selected=0,mode='rule',kind='system',run,busy=false,last=Date.now(),origin,logs=[]
+let report='',phase='',nodes=[],source='',selected=0,mode='rule',kind='system',run,busy=false,last=Date.now(),origin,logs=[]
 const health=require('./health.cjs'),traffic=require('./traffic.cjs')
 let lastRanking=0,windowClosedAt=0,economy=true,partner='',wg=false
 const updates=require('./updates.cjs').create(home)
@@ -39,7 +39,7 @@ function profileName(s){
  return domain
 }
 function currentRecord(){
- return {economy,wg,partner,id:profileId,name:activeProfile,nodes:wg?nodes.slice(0,1):nodes,usage,source,rules,updated,selected,mode,kind,favorites,refreshHours,skipped,truncated}
+ return {economy,wg,partner,id:profileId,name:activeProfile,nodes:wg?nodes.slice(0,1):nodes,source,rules,updated,selected,mode,kind,favorites,refreshHours,skipped,truncated}
 }
 function schedule(){nextRefresh=source.startsWith('https://')&&refreshHours?Date.now()+3600000*refreshHours:0}
 function useProfile(p={}){
@@ -51,7 +51,7 @@ function useProfile(p={}){
  const extra=wg&&profiles.find(x=>x.id===p.partner&&x.id!==p.id)
  partner=extra?.id||''
  nodes=extra?[p.nodes[0],...extra.nodes.map(({label,n},i)=>({label,n:{...n,name:'XF'+(i+1)}}))]:p.nodes||[]
- usage=p.usage||{};source=p.source||'';rules=p.rules||[];updated=p.updated||0
+ source=p.source||'';rules=p.rules||[];updated=p.updated||0
  skipped=p.skipped||0;truncated=p.truncated||0;profileId=p.id||'';activeProfile=p.name||'我的订阅'
  economy=p.economy!==false
  selected=p.selected>=nodes.length?0:p.selected??0;mode=p.mode||'rule';kind=p.kind||'system'
@@ -84,7 +84,7 @@ async function restore(){
  try{
   const data=await vault.read()
   const saved=Array.isArray(data?.profiles)?data.profiles:[data]
-  const restored=saved.filter(p=>p?.nodes?.length&&p.source&&p.remember!==false).map(p=>({
+  const restored=saved.filter(p=>p?.nodes?.length&&p.source&&p.remember!==false).map(({usage,...p})=>({
    ...p,id:p.id||profileKey(p.source),name:p.wg?p.nodes[0].label:profileName(p.source)
   }))
   if(!restored.length)throw Error()
@@ -94,7 +94,7 @@ async function restore(){
   return true
  }catch{log('已保存的订阅无法读取，请重新导入。');return false}
 }
-async function load(s,filename,plan){
+async function load(s,filename){
  const p=await receive(s,job?.signal,filename)
  assertActive()
  if(p.wg){
@@ -119,7 +119,6 @@ async function load(s,filename,plan){
  const records=upsert(next).map(x=>x.partner===id&&x.selected>0?{...x,selected:0}:x)
  results.delete(id)
  await activate(next,records)
- if(p.wg&&plan)traffic.calibrate(id,plan)
  log(activeProfile+' 已导入 '+nodes.length+' 条线路'+(skipped?' · 已跳过 '+skipped+' 条':'')+(truncated?' · 超过上限 '+truncated+' 条':''))
 }
 function port(){return new Promise((ok,no)=>{let s=net.createServer().on('error',no).listen(0,host,()=>{let p=s.address().port;s.close(()=>ok(p))})})}
@@ -156,10 +155,6 @@ async function stop(){
  const r=run;if(!r)return
  run=null;r.life.abort();verified=0
  stopping=(async()=>{
- if(r.since&&r.quotaIds.some(Boolean)){
-  try{await Promise.race([readStats(r),wait(500)])}catch{}
-  try{traffic.flush()}catch(e){log(e.message)}
- }
  if(r.guard&&r.guard.exitCode===null){
  r.guard.stdin.end('q');await ended(r.guard,6500)
  }
@@ -175,7 +170,6 @@ async function start(k,m,i,preflight=false,delayOnly=false,verifiedAuto){
  assertActive()
  let r={life:new AbortController(),port:await port(),ctl:await port(),secret:token()}
  assertActive()
- r.quotaIds=nodes.map((x,i)=>x.n.type==='wireguard'?(i?partner:profileId):null)
  const warning=conflict();if(warning)fail(warning)
  const cfg=config(r,k,m,i)
  if(delayOnly){
@@ -399,6 +393,7 @@ async function testDelays(){
  }
 }
 async function action(b){
+ if(b.a==='releaseInstall')return updates.install(b.version)
  if(b.a==='test')return testDelays()
  if(run?.refreshing&&['economy','set'].includes(b.a)){
   const active=run
@@ -417,11 +412,6 @@ async function action(b){
    run.nextCheck=Date.now()+(run.monitors?.[selected]?.period||health.autoPeriod)
   }
   log(next?'已开启省流选线，连接正常时不发检测请求。':'已恢复定时检查线路。')
-  return
- }
- if(b.a==='quota'){
-  if(!wg||!b.plan)fail('请先选择 WireGuard。')
-  traffic.calibrate(profileId,b.plan)
   return
  }
  if(b.a==='prefs'){
@@ -464,9 +454,8 @@ async function action(b){
  if(b.a==='clear'){
   const remaining=profiles.filter(x=>x.id!==profileId)
    .map(p=>p.partner===profileId?{...p,partner:'',selected:0}:p)
-  const removed=profileId,hasPlan=wg
+  const removed=profileId
   await activate(remaining[0],remaining)
-  if(hasPlan)traffic.removePlan(removed)
   results.delete(removed)
   log(remaining.length?'已删除当前订阅，切换到 '+activeProfile:'已清空所有订阅')
   return
@@ -534,11 +523,11 @@ async function state(){
   return n.type.toUpperCase()+' · '+network
  })
  return {
-  release:updates.state(),economy,wg,partner,warning:r?'':conflict(),quota:wg?traffic.balance(profileId):null,
+  release:updates.state(),economy,wg,partner,warning:r?'':conflict(),
   tunReady:desktop.ready()||!!r?.elevated,meter:stats.traffic,manualDelays,completedDelayRuns,samplesByNode,
   phase,report,verified,unreachable,version:r?.version,provider:activeProfile,profileId,profiles:summaries,
   updated,refreshHours,favorites,tray,rules:rules.length,skipped,truncated,protocols,names:nodes.map(x=>x.label),
-  usage,selected,mode,kind,logs,busy,since:r?.since,port:r?.since?r.port:0,up:stats.uploadTotal||0,down:stats.downloadTotal||0,
+  selected,mode,kind,logs,busy,since:r?.since,port:r?.since?r.port:0,up:stats.uploadTotal||0,down:stats.downloadTotal||0,
   current:current.startsWith('XF')?nodes[+current.slice(2)]?.label:'',refresh:source.startsWith('https://')
  }
 }
@@ -559,6 +548,11 @@ const server=http.createServer(async(req,res)=>{
  if(b.a==='window'){if(quitting)return res.end('quit');windowClosedAt=0;return desktop.watch(res)}
  if(b.a==='close'){windowClosedAt=Date.now();if(!tray)closingAt=Date.now()+800;return res.end('{}')}
  closingAt=0
+ if(b.a==='releaseInstall'){
+  await doJob(b)
+  res.end('{}')
+  quit();return
+ }
  if(['releaseAuto','releaseSource','releaseCheck','releaseSkip'].includes(b.a)){
   if(quitting)fail('程序正在退出。')
   await updates.action(b)
@@ -574,7 +568,7 @@ const server=http.createServer(async(req,res)=>{
 async function doJob(b){
  if(busy||quitting||restoring)fail('请等待当前操作完成')
  job=new AbortController();busy=true
- phase=({load:'正在读取订阅',test:'正在检测延迟',connect:'正在连接'})[b.a]||''
+ phase=({releaseInstall:'正在准备更新',load:'正在读取订阅',test:'正在检测延迟',connect:'正在连接'})[b.a]||''
  try{return await action(b)}catch(e){assertActive();throw e}finally{busy=false;phase='';job=null}
 }
 function quit(){
@@ -658,7 +652,7 @@ if(require.main===module){
   if(await restore()&&fs.existsSync(pending)){
    try{
     const item=await vault.read(pending)
-    await load(item.text,item.filename,item.plan)
+    await load(item.text,item.filename)
     vault.forget(pending)
    }catch{log('预置配置导入失败，请在订阅页选择文件重试。')}
   }
@@ -667,7 +661,7 @@ if(require.main===module){
   initialDelayPending=nodes.length>0
   show()
   desktop.authorize().catch(()=>log('未获得 TUN 权限，可使用日常上网，或在连接时重新授权。'))
-  setTimeout(()=>updates.check().catch(()=>{}),6000).unref()
+  updates.check().catch(()=>{})
   setInterval(tick,1000).unref()
  })
  server.on('error',()=>{console.error('小付 VPN 已打开或端口已占用');process.exit(1)})

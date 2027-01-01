@@ -102,6 +102,7 @@ static class XiaoFu {
     static void Main(string[] args) {
         try {
             Application.EnableVisualStyles();
+            using (var running = new Mutex(false, @"Local\XiaoFuVpnRunning")) {
             bool import = Array.IndexOf(args, "--import-stdin") >= 0;
             if (!import && (Activate() || WakeLegacy())) return;
             string key;
@@ -142,6 +143,7 @@ static class XiaoFu {
                     if (child.HasExited && child.ExitCode != 0)
                         MessageBox.Show("小付 VPN 后台异常退出，请检查程序文件和 Node.js 22。", Title);
                 }
+            }
             }
         } catch (Exception) {
             MessageBox.Show("小付 VPN 启动失败，请检查程序目录和 Node.js 22。", Title);

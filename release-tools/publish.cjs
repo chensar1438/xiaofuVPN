@@ -8,7 +8,7 @@ const client=fs.existsSync(path.join(root,'XiaoFu','VERSION'))?path.join(root,'X
 const update=require(path.join(client,'updates.cjs'))
 const store=path.join(root,'publish-settings.json')
 const built=path.join(root,'site')
-const allow=new Set(['小付VPN.exe','启动小付VPN.cmd','使用说明.txt','app.cjs','cat.ico','cat.png','CloseWindow.cs','CloseWindow.exe','connection.cjs','desktop.cjs','geoip.dat','geosite.dat','Go-LICENSE.txt','guard.ps1','health.cjs','index.html','Launcher.cs','mihomo.exe','nodes.cjs','profiles.cjs','quality.cjs','subscription.exe','subscription.go','traffic.cjs','TunBridge.cs','TunBridge.exe','updates.cjs','vault.cjs','VERSION'])
+const allow=new Set(['小付VPN.exe','启动小付VPN.cmd','使用说明.txt','app.cjs','cat.ico','cat.png','CloseWindow.cs','CloseWindow.exe','connection.cjs','desktop.cjs','geoip.dat','geosite.dat','Go-LICENSE.txt','guard.ps1','health.cjs','index.html','Launcher.cs','mihomo.exe','nodes.cjs','profiles.cjs','quality.cjs','subscription.exe','subscription.go','traffic.cjs','TunBridge.cs','TunBridge.exe','updates.cjs','check.cjs','Update.exe','Update.cs','upgrade.cjs','vault.cjs','VERSION'])
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''))
 const json=(file,data)=>fs.writeFileSync(file,JSON.stringify(data,null,2)+'\n')
 function unpackedVersion(dir){return update.version(fs.readFileSync(path.join(dir,'VERSION'),'utf8'))}

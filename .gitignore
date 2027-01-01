@@ -18,3 +18,5 @@ update-state.json
 release-tools/publish-settings.json
 release-tools/site/
 release-tools/build-*/
+release-tools/stage/
+.xf-update-*/
