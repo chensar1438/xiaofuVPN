@@ -20,7 +20,7 @@ static class CloseWindow {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
 
     // The app has its own Edge profile. Never match another browser by title alone.
-    public static int Find(bool close) {
+    public static int Find(bool close, Action<IntPtr> decorate = null) {
         var candidates = new List<IntPtr>();
         var windows = new Dictionary<uint,List<IntPtr>>();
         EnumWindows((hwnd,unused) => {
@@ -50,6 +50,7 @@ static class CloseWindow {
             }
         }
         if (candidates.Count==0) return 1;
+        if (decorate != null) { foreach (var h in candidates) decorate(h); return 0; }
         if (close) {
             foreach (var h in candidates) PostMessage(h,0x10,IntPtr.Zero,IntPtr.Zero);
         } else {

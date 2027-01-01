@@ -88,12 +88,15 @@ static class XiaoFu {
             };
             tray.Visible = true;
             poll.Interval = 400;
+            int iconTick = 0;
             poll.Tick += delegate {
+                if (++iconTick % 8 == 0) WindowIcons.Refresh();
                 if (child.HasExited) Application.ExitThread();
                 else if (show.WaitOne(0)) Open(child);
             };
             poll.Start();
             Application.Run();
+            WindowIcons.Dispose();
             tray.Visible = false;
         }
     }
@@ -148,5 +151,75 @@ static class XiaoFu {
         } catch (Exception) {
             MessageBox.Show("小付 VPN 启动失败，请检查程序目录和 Node.js 22。", Title);
         }
+    }
+}
+
+static class WindowIcons {
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern IntPtr LoadImage(IntPtr instance, string file, uint type, int cx, int cy, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool DestroyIcon(IntPtr icon);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool IsWindow(IntPtr hwnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, Pack=4)]
+    struct Key { public Guid format; public uint id; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct Value { public ushort vt, r1, r2, r3; public IntPtr data, extra; }
+    [System.Runtime.InteropServices.ComImport, System.Runtime.InteropServices.Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
+    interface Store {
+        void GetCount(out uint count);
+        void GetAt(uint index, out Key key);
+        void GetValue(ref Key key, out Value value);
+        void SetValue(ref Key key, ref Value value);
+        void Commit();
+    }
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, out Store store);
+    [System.Runtime.InteropServices.DllImport("ole32.dll")]
+    static extern int PropVariantClear(ref Value value);
+    static IntPtr small, large, window;
+    static void Property(Store store, uint id, string text) {
+        var key=new Key { format=new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), id=id };
+        var value=new Value { vt=31, data=System.Runtime.InteropServices.Marshal.StringToCoTaskMemUni(text) };
+        try { store.SetValue(ref key,ref value); } finally { PropVariantClear(ref value); }
+    }
+    static void Apply(IntPtr hwnd) {
+        IntPtr ignored;
+        SendMessageTimeout(hwnd,0x80,IntPtr.Zero,small,2,500,out ignored);
+        SendMessageTimeout(hwnd,0x80,new IntPtr(1),large,2,500,out ignored);
+        if (window==hwnd) return;
+        window=hwnd;
+        Store store=null;
+        try {
+            var iid=new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+            if (SHGetPropertyStoreForWindow(hwnd,ref iid,out store)!=0) return;
+            string exe=Application.ExecutablePath;
+            Property(store,2,((char)34).ToString()+exe+(char)34);
+            Property(store,3,exe+",0");
+            Property(store,4,"小付 VPN");
+            Property(store,5,"chensar1438.xiaofuVPN");
+            store.Commit();
+        } catch { } finally {
+            if(store!=null) System.Runtime.InteropServices.Marshal.ReleaseComObject(store);
+        }
+    }
+    public static void Refresh() {
+        try {
+            if(small==IntPtr.Zero || large==IntPtr.Zero) {
+                string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"cat.ico");
+                if(small==IntPtr.Zero) small=LoadImage(IntPtr.Zero,file,1,16,16,0x10);
+                if(large==IntPtr.Zero) large=LoadImage(IntPtr.Zero,file,1,32,32,0x10);
+                if(small==IntPtr.Zero || large==IntPtr.Zero) return;
+            }
+            if(window!=IntPtr.Zero && IsWindow(window)) { Apply(window); return; }
+            window=IntPtr.Zero;
+            CloseWindow.Find(false,Apply);
+        } catch { }
+    }
+    public static void Dispose() {
+        if(small!=IntPtr.Zero) DestroyIcon(small);
+        if(large!=IntPtr.Zero) DestroyIcon(large);
     }
 }
